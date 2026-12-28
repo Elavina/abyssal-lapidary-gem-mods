@@ -37,6 +37,18 @@ function on(w)
   local parent = w.parent
   while parent do HOVER.anc[parent] = true; parent = parent.parent end
 end
+-- Turns the mouse wheel up on something: does the bench zoom? The wheel goes to the widget under the mouse, then to each one around it.
+-- A ScrollBox at its top passes it on, unless it is set to Always (1).
+function zooms(w)
+  on(w)
+  while w do
+    if w.class == 'ScrollBox' and w.wheel == 1 then return false end
+    w = w.parent
+  end
+  return true
+end
+-- the layer that the panel lies on: what the mouse is on beside the panel
+function beside_the_panel() return HOST.WidgetTree.RootWidget end
 -- the first tile that shows this text
 function tile(text) for _, t in ipairs(tiles()) do if name(t):find(text, 1, true) then return t end end end
 -- the files of the gem pictures on a tile

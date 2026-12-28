@@ -180,3 +180,16 @@ switcher.GetActiveWidget = function() return ec end
 switcher.GetActiveWidgetIndex = function() return 0 end
 run(60)
 assert(#tiles() > 0, 'and it comes back')
+
+---- test: the wheel does not zoom the bench while the mouse is on the panel
+at_the_bench()
+run(60)
+assert(not zooms(tiles()[1].w), 'a gem')
+assert(not zooms(label('All')), 'the colours')
+assert(not zooms(label('All').parent), 'between the buttons')
+assert(not zooms(label("Game's list")), 'the first line')
+press(label('Heaviest first')); run(3)
+assert(not zooms(label('Lightest first')), 'an open list')
+assert(zooms(beside_the_panel()), 'beside the panel')
+press(tiles()[1].w); pawn.CurrentJewelryCompPhantom = piece(); run(30)
+assert(zooms(beside_the_panel()), 'beside the panel, with a gem in hand')

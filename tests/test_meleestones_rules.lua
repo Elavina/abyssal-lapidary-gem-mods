@@ -179,3 +179,9 @@ run(10); assert(lent() == 1)
 SHARED['MeleeStones.copy'] = 'another copy'
 run(10)
 assert(lent() == 0)
+
+---- test: the wheel does not zoom the bench while the mouse is on the window
+open_panel()
+assert(not zooms(label('Pick up a stone')), 'a button')
+assert(not zooms(label('Pick up a stone').parent), 'between the buttons')
+assert(zooms(beside_the_panel()), 'beside the window')

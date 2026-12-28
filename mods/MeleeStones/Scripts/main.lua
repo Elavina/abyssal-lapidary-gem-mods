@@ -776,8 +776,13 @@ local function open(bench, where)
   local panel = construct("SizeBox", s.canvas)
   panel:SetWidthOverride(w); panel:SetHeightOverride(h)
   fillWith(panel, back)
-  local page = construct("CanvasPanel", back)
-  fillWith(back, page)
+  -- Around everything on the panel: set to Always, it keeps the mouse wheel from the bench even with nothing to scroll
+  local wheel = construct("ScrollBox", back)
+  try("mouse wheel", function() wheel:SetConsumeMouseWheel(1) end)
+  try("mouse wheel", function() wheel:SetClipping(0) end) -- the diamond stands out above the edge
+  fillWith(back, wheel)
+  local page = construct("CanvasPanel", wheel)
+  wheel:AddChild(page)
   s.back, s.panel, s.alpha = back, panel, 1
   local slot = s.canvas:AddChildToCanvas(panel)
   slot:SetAutoSize(true); slot:SetPosition({ X = x * s.k, Y = y * s.k })

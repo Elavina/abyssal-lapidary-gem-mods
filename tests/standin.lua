@@ -24,7 +24,7 @@ local function widget(n,outer)
   elseif n=='Button' or n=='SizeBox' or n=='Border' then w.SetContent=function(s,c) assert(#s.kids==0,'second content'); return add(s,c) end end
   if n=='SizeBox' then w.SetWidthOverride=function(s,v) s.w=v end; w.SetHeightOverride=function(s,v) s.h=v end end
   if n=='Border' then w.SetPadding=function() end end
-  if n=='ScrollBox' then w.WidgetBarStyle={NormalThumbImage={OutlineSettings={}},HoveredThumbImage={OutlineSettings={}},DraggedThumbImage={OutlineSettings={}}}; w.SetScrollbarThickness=function(_,t) assert(t.X and t.Y) end end
+  if n=='ScrollBox' then w.wheel=0; w.SetConsumeMouseWheel=function(s,v) s.wheel=v end; w.SetClipping=function() end; w.WidgetBarStyle={NormalThumbImage={OutlineSettings={}},HoveredThumbImage={OutlineSettings={}},DraggedThumbImage={OutlineSettings={}}}; w.SetScrollbarThickness=function(_,t) assert(t.X and t.Y) end end
   if n=='Button' then w.IsPressed=function(s) return PRESSED==s end; w.fns={}; w.OnClicked={Add=function(_,o,f) w.fns[#w.fns+1]={o,f} end}; w.SetToolTipText=function() end end
   if n=='TextBlock' then w.SetText=function(s,t) assert(rt(t)=='table' and t.ft,'FText needed'); s.str=t.ft end; w.SetColorAndOpacity=function(s,c) s.col=c.SpecifiedColor end
     w.SetJustification=function(s) s.just=1 end; w.SetTextOverflowPolicy=function() end; w.SetClipping=function() end; w.SetAutoWrapText=function(s) s.wrap=true end end
