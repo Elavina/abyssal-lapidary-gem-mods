@@ -1,10 +1,10 @@
 # Changelog
 
-## GemGrid Unreleased
+## GemGrid 1.0.4
 - The mouse wheel no longer zooms the jewellery while the mouse is on the panel.
 - Two cuts that are called the same in the language of the game no longer end up as one, with the wrong picture. The names in the list of cuts are now the game's own.
 
-## MeleeStones Unreleased
+## MeleeStones 1.0.3
 - The mouse wheel no longer zooms the jewellery while the mouse is on the panel.
 - Its window goes away when the bench shows another page in place of the gem list.
 
