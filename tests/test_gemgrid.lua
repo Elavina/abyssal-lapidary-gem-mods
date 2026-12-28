@@ -46,7 +46,7 @@ local n=copyItem(GEMS[1]); n.full='Perfect Musgravite Ghost Cut'; n[I]={A=902,B=
 -- the game's list and back; leaving
 press(label("Game's list")); run(10); assert(list.op==1 and sortc.op==1 and label('Gem grid')); bench.Window_ItemList=ec; press(label('Gem grid')); run(60); assert(#tiles()==108 and list.op==0); assert((ec.op or 1)==1,'THE WHOLE INTERFACE IS HIDDEN')
 list.vis=1; run(10); assert(not HOST.inview); list.vis=0; run(60); assert(HOST.inview); left.op=0; run(10); assert(not HOST.inview,'eye closed'); left.op=1; run(60); assert(HOST.inview)
----- inventory
+-- inventory
 pc.Pawn=null; run(10); local PR='Price_41_F5E48C544D681677211CA3975B2E0158'
 win=widget('Win'); win.inview=true; win.IsInViewport=function(s) return s.inview end; page=cls(widget('Page'),'WBP_CharacterPage_Inventory_C'); page.parent=win; page.CurrentItemType=3; wl=widget('VerticalBox'); wl.parent=page
 il=widget('ListView'); il.parent=wl; wl.GetParent=function() return page end; page.ListView_Inventory_0=il; page.Window_ItemList=wl; page.SortedItemArray=GEMS; page.CurrentItemData=GEMS[29]; page.SortedSourceIndices={}; for i=1,#GEMS do page.SortedSourceIndices[i]=#GEMS-i; GEMS[i][PR]=300000-i*2711 end

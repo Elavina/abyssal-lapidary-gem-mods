@@ -2,6 +2,7 @@
 
 ## GemGrid Unreleased
 - The mouse wheel no longer zooms the jewellery while the mouse is on the panel.
+- Two cuts that are called the same in the language of the game no longer end up as one, with the wrong picture. The names in the list of cuts are now the game's own.
 
 ## MeleeStones Unreleased
 - The mouse wheel no longer zooms the jewellery while the mouse is on the panel.
