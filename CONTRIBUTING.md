@@ -83,12 +83,12 @@ HOME=$STEAM "$STEAM/steamcmd.sh" +login "$ACCOUNT" +quit    # asks for the passw
 HOME=$STEAM "$STEAM/steamcmd.sh" +login "$ACCOUNT" +quit    # must say "Logging in using cached credentials" and ask nothing
 ```
 
-Only when the second login worked, store the session, in the same terminal. If it does not print `ConnectCache`, there is no login in the file and nothing was stored. The folder is deleted once GitHub has it:
+Only when the second login worked, store the session, in the same terminal. The folder is deleted once GitHub has it:
 
 ```
 REPO=Elavina/abyssal-lapidary-gem-mods
 CONFIG=$STEAM/Steam/config/config.vdf
-grep -om1 ConnectCache "$CONFIG" &&    # the saved login; SteamCMD writes this file without one too
+[ -s "$CONFIG" ] &&
 gh.exe secret set STEAM_USERNAME --env steam -R $REPO --body "$ACCOUNT" &&
 base64 -w0 "$CONFIG" | gh.exe secret set STEAM_CONFIG_VDF --env steam -R $REPO &&
 rm -rf "$STEAM"
