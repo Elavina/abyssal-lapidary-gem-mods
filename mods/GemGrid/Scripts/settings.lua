@@ -4,7 +4,7 @@ return function(game, FOLDER)
   local ORDER = { "open", "cols", "invopen", "invcols", "group", "sort", "small", "tab" } -- of the lines in the file
 
   local M = {
-    SMALL = 12, -- grams: "Small only" shows gems lighter than this
+    SMALL = 12, -- grams: the button "Under 12 g" shows only gems lighter than this
     -- how many columns the panel can have
     COLUMNS = { cols = { min = 4, max = 18 }, invcols = { min = 4, max = 6 } },
   }

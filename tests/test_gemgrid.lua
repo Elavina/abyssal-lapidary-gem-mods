@@ -101,6 +101,16 @@ assert(not label("Not grouped"), "a click elsewhere closes it")
 choose("Heaviest first", "Lightest first")
 assert(label("Lightest first") and not label("Heaviest first"))
 
+---- test: what is chosen in a menu is saved
+at_the_bench()
+run(60)
+choose("By colour", "By cut")
+choose("Heaviest first", "Lightest first")
+local file = assert(io.open(MODS .. "GemGrid/settings.txt"))
+local saved = file:read("a")
+file:close()
+assert(saved:find("group=cut") and saved:find("sort=light"), saved)
+
 ---- test: only the gems of one cut
 at_the_bench()
 run(60)

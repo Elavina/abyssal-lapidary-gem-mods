@@ -4,8 +4,10 @@ return function(game, FOLDER, ENGINE_FOLDER, drawer, gems)
 
   local DRAW_TIME = 0.004 -- seconds of a frame for drawing
   local LOOK_EVERY = 5 -- seconds between two looks for cuts without a picture
-  local NEUTRAL, NEUTRAL_LENGTH = "ui-gem", 2 -- shown until the picture of a cut is ready; half of the game's cuts are longer
-  local PARTS = { "-side-lines", "-side", "-lines", "" } -- the files of a picture; each end comes before those it ends in itself
+  -- shown until the picture of a cut is ready; half of the game's cuts are longer
+  local NEUTRAL, NEUTRAL_LENGTH = "ui-gem", 2
+  -- the files of a picture; each end comes before those it ends in itself
+  local PARTS = { "-side-lines", "-side", "-lines", "" }
 
   local M = {}
 

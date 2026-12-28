@@ -3,7 +3,8 @@
 return function(game)
   local alive, try, once = game.alive, game.try, game.once
 
-  local CHARACTER_WINDOWS = { "WBP_CharacterWindow", "LastCharacterWindow" } -- where the player controller keeps the window
+  -- where the player controller keeps the window
+  local CHARACTER_WINDOWS = { "WBP_CharacterWindow", "LastCharacterWindow" }
 
   local M = {}
 

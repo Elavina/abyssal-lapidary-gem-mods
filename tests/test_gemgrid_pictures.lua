@@ -198,3 +198,10 @@ assert(
   count_log("no picture of the cut Mosaic: the game has no shape") == 1 and count_log("no picture of the cut Kite") == 1
 )
 assert(icon("cut-Pear.png"), "the others are drawn")
+
+---- test: a cut that the game has destroyed is left out
+pc.Pawn = null
+game_cuts("Mosaic", "Pear")
+CUTS[2].dead = true
+run(60)
+assert(icon("cut-Pear.png") and not icon("cut-Mosaic.png"))

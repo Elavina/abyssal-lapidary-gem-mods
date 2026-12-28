@@ -87,3 +87,32 @@ run(60)
 pc.dead, bench.dead, list.dead, HOST.dead = true, true, true, true
 MAPHOOK()
 run(30)
+
+---- test: a panel that the game has destroyed is not touched any more
+at_the_bench()
+run(60)
+local destroyed = HOST
+local function destroy(w)
+  w.dead = true
+  for key, value in pairs(w) do
+    if type(value) == "function" and key ~= "IsValid" then
+      w[key] = function()
+        error("used after it was destroyed: " .. key)
+      end
+    end
+  end
+end
+walk(HOST.WidgetTree.RootWidget, destroy, 0, 0, true)
+destroy(HOST)
+destroyed.inview = false
+run(60)
+assert(HOST ~= destroyed and #tiles() == 106, "a new one opens")
+
+---- test: the panel closes when another copy of the mod is started
+at_the_bench()
+run(60)
+local first = HOST
+dofile(MODS .. "GemGrid/Scripts/main.lua")
+run(60)
+assert(not first.inview, "the panel of the first copy is still there")
+assert(HOST ~= first and HOST.inview and #tiles() == 106 and list.op == 0)
