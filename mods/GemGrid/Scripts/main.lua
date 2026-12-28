@@ -120,17 +120,18 @@ local CUTS = { ["RoundBrilliant"] = { "round", 1.12 }, ["DoubleCrown_RoundBrilli
   ["Emerald"] = { "emerald", 1.53 }, ["Radiant"] = { "radiant", 1.50 }, ["CushionBrilliant"] = { "cushion", 1.24 }, ["Peruzzi"] = { "peruzzi", .97 }, ["Princess"] = { "princess", 1.09 },
   ["Hexagon_Step_Shallow"] = { "hexagon", 2.00 }, ["Heart"] = { "heart", 1.39 }, ["Arrowhead"] = { "arrowhead", 1.47 }, ["Mosaic"] = { "mosaic", 1.17 }, ["Clover"] = { "clover", 1.35 },
   ["FivePointStar"] = { "star5", 1.40 }, ["Sunburst"] = { "star8", 1.36 } }
-local cutKey = {} -- the name of a cut on the screen, in the language of the game > the name the game itself has for it
+-- A cut goes by the name that the game itself has for it, such as RoundBrilliant. In some languages two cuts are called the same.
+local titles = {} -- that name > what the cut is called on the screen
+local keys = {} -- the cut as it is written in the name of a gem > that name, or false if there are two
+local function titleOf(cut) return titles[cut] or cut end
 local drawer = dofile(FOLDER .. "/Scripts/drawer.lua")
 local studying, failed -- the cut that is being drawn; cuts that could not be
 failed = {}
 local function ownFile(cut)
-  cut = cutKey[cut] or cut
   return "cut-" .. cut:gsub("[^%w]", function(c) return string.format("%02x", c:byte()) end)
 end
 -- file and length of a cut's picture, or nothing if there is none yet
 local function pictureOf(cut)
-  cut = cutKey[cut] or cut
   local p = CUTS[cut]
   if p then return p[1], p[2] end
   if failed[cut] then return "round", 1.12 end
@@ -144,44 +145,32 @@ local function pictureOf(cut)
   return name, long
 end
 
-local function gemId(item)
-  local g = item[ITEM_ID]
-  return string.format("%08X%08X%08X%08X", g.A & 0xffffffff, g.B & 0xffffffff, g.C & 0xffffffff, g.D & 0xffffffff)
-end
 local function guidText(g) return string.format("%08X%08X%08X%08X", g.A & 0xffffffff, g.B & 0xffffffff, g.C & 0xffffffff, g.D & 0xffffffff) end
+local function gemId(item) return guidText(item[ITEM_ID]) end
 
-local colours, names, known = {}, {}, {} -- by mineral row name; by gem id
-local function mineralColour(lib, pc, row)
-  if colours[row] then return colours[row] end
-  local c = try("colour of " .. row, function()
+local minerals, known = {}, {} -- by mineral row name; by gem id
+local function mineralOf(lib, pc, row)
+  if minerals[row] then return minerals[row] end
+  local m = try("mineral " .. row, function()
     local at, name, mat = {}, {}, {}
     lib:GetIndexFromMaterialName(FName(row), pc, at)
     local index = at["Material Index"]
     if not index then return end
     lib:GetMineralMaterialByIndex(index, pc, name, mat)
-    return mat.Color and { mat.Color.R, mat.Color.G, mat.Color.B }
-  end)
-  colours[row] = c or { .5, .5, .5 }
-  return colours[row]
+    return { name = mat.MineralName and mat.MineralName:ToString(), color = mat.Color and { mat.Color.R, mat.Color.G, mat.Color.B } }
+  end) or {}
+  minerals[row] = { name = m.name or row, color = m.color or { .5, .5, .5 } }
+  return minerals[row]
 end
-local function mineralName(lib, pc, row)
-  if not names[row] then
-    names[row] = try("name of " .. row, function()
-      local at, name, mat = {}, {}, {}
-      lib:GetIndexFromMaterialName(FName(row), pc, at)
-      lib:GetMineralMaterialByIndex(at["Material Index"], pc, name, mat)
-      return mat.MineralName:ToString()
-    end) or row
-  end
-  return names[row]
-end
--- What a cut is called: by the game's files, and on the screen. Both come with the shape of the gem.
+local function withoutCut(s) return (s:gsub(" Cut$", ""):gsub(" Cut (%u+)$", " %1")) end
+-- the game's own name for the cut of a gem, which comes with its shape
 local function cutOf(shapes, item)
   if not shapes or not shapes:Contains(item[ITEM_ID]) then return end
   local method = shapes:Find(item[ITEM_ID]):get().DA_Item
   if not alive(method) then return end
-  local title = method.Name:ToString():gsub(" Cut$", ""):gsub(" Cut (%u+)$", " %1")
-  return method:GetFName():ToString():gsub("^FacetMethod_", ""), title ~= "" and title or nil
+  local key, title = method:GetFName():ToString():gsub("^FacetMethod_", ""), withoutCut(method.Name:ToString())
+  if title ~= "" then titles[key] = title end
+  return key
 end
 local function describe(lib, pc, item, id, shapes)
   local d, full, simple = {}, {}, {}
@@ -192,23 +181,20 @@ local function describe(lib, pc, item, id, shapes)
   local q = math.floor(tonumber(d.MineralQuality) or 0)
   local rest = full
   if GRADES[q] and rest:sub(1, #GRADES[q] + 1) == GRADES[q] .. " " then rest = rest:sub(#GRADES[q] + 2) end
-  local mineral, cut = simple ~= "" and simple or rest, rest
+  local stone = mineralOf(lib, pc, d.MineralRowName or "?")
+  local mineral, written = simple ~= "" and simple or rest, rest
   local _, to = rest:find(simple, 1, true)
-  if simple ~= "" and to then cut = rest:sub(to + 1) end
-  cut = cut:gsub("^%s+", ""):gsub("%s+$", ""):gsub(" Cut$", ""):gsub(" Cut (%u+)$", " %1")
+  if simple ~= "" and to then written = rest:sub(to + 1) end
+  written = written:gsub("^%s+", ""):gsub("%s+$", "")
   -- paste stones have names of their own: "Diamond Imitation · Marquise Cut"
   local paste = d.JewelryImitation ~= nil
-  if paste then
-    mineral = mineralName(lib, pc, d.MineralRowName or "?")
-    cut = (full:match("·%s*(.+)$") or full):gsub(" Cut$", ""):gsub(" Cut (%u+)$", " %1")
-  end
-  local key, title = try("cut of a gem", cutOf, shapes, item)
-  cut = title or cut ~= "" and cut or "Other"
-  if key then cutKey[cut] = key end
-  local c = mineralColour(lib, pc, d.MineralRowName or "?")
-  local fam, hue = family(c)
+  if paste then mineral, written = stone.name, full:match("·%s*(.+)$") or full end
+  written = withoutCut(written)
+  local cut = try("cut of a gem", cutOf, shapes, item)
+  if cut then keys[written] = (keys[written] == nil or keys[written] == cut) and cut end
+  local fam, hue = family(stone.color)
   if fam == "Red" and hue < 180 then hue = hue + 360 end
-  return { id = id, full = full, mineral = mineral, cut = cut, paste = paste, q = paste and 0 or q, weight = tonumber(d.NetWeight) or 0, price = tonumber(item[PRICE]) or 0, color = c, family = fam, hue = hue }
+  return { id = id, full = full, mineral = mineral, cut = cut, written = not cut and (written ~= "" and written or "Other") or nil, paste = paste, q = paste and 0 or q, weight = tonumber(d.NetWeight) or 0, price = tonumber(item[PRICE]) or 0, color = stone.color, family = fam, hue = hue }
 end
 
 ---------------------------------------------------------------- widgets
@@ -217,7 +203,7 @@ local function rgba(r, g, b, a) return { R = r, G = g, B = b, A = a or 1 } end
 local WHITE, GOLD, GREY = rgba(.76, .62, .44), rgba(1, .86, .62), rgba(.27, .23, .18) -- the game's cream, its brighter and its dimmed text
 local DARK, BRASS, CLEAR, TILE, GLOW = rgba(.002, .0015, .001, .93), rgba(.27, .165, .092), rgba(0, 0, 0, 0), rgba(.006, .005, .004, .9), rgba(.09, .08, .068, .9)
 local VISIBLE, COLLAPSED, NO_CLICKS, NO_CLICKS_SELF = 0, 1, 3, 4 -- ESlateVisibility
-local FILL, CENTER = 0, 2
+local FILL = 0 -- EHorizontalAlignment, EVerticalAlignment
 
 local function construct(class, outer)
   local o = StaticConstructObject(find("/Script/UMG." .. class), outer)
@@ -251,9 +237,9 @@ local function rawButton(outer, normal, line, hover)
   b.IsFocusable = false -- the keyboard stays with the game
   return b
 end
-local function text(outer, size, color, s, weight)
+local function text(outer, size, color, s)
   local tb = construct("TextBlock", outer)
-  weight = weight or size <= 10 and "SemiBold" or "Medium" -- small letters are drawn thinner, which makes them look far apart
+  local weight = size <= 10 and "SemiBold" or "Medium" -- small letters are drawn thinner, which makes them look far apart
   local name = "SourceHanSerifSC-" .. weight .. "_Font"
   local font = StaticFindObject(FONTS .. weight .. "_Font." .. name)
   if alive(font) then tb.Font.FontObject = font; tb.Font.TypefaceFontName = FName("None") end
@@ -278,10 +264,10 @@ local function at(canvas, child, x, y, w, h)
   slot:SetPosition({ X = x, Y = y }); slot:SetSize({ X = w, Y = h })
   return slot
 end
-local function fillWith(parent, child, how)
+local function fillWith(parent, child)
   local slot = parent:SetContent(child)
   if not alive(slot) then error("could not fill a part of the panel", 0) end
-  slot:SetPadding(pad(0)); slot:SetHorizontalAlignment(how or FILL); slot:SetVerticalAlignment(how or FILL)
+  slot:SetPadding(pad(0)); slot:SetHorizontalAlignment(FILL); slot:SetVerticalAlignment(FILL)
 end
 
 -- an empty full screen layer: one of the game's small widgets with its contents swapped for a canvas
@@ -376,17 +362,21 @@ local function gemImage(canvas, icon, color, cx, cy, size)
   end
   return first
 end
--- a frame like the game's buttons have: a bronze line, and a small square in two of its corners
-local function corners(canvas, w, h)
-  local a = at(canvas, box(canvas, CLEAR, BRASS, 1, 0), 0, 0, 5, 5)
-  local b = at(canvas, box(canvas, CLEAR, BRASS, 1, 0), w - 5, h - 5, 5, 5)
-  return a, b
-end
-local function wordButton(canvas, x, y, w, h, label, run, size)
-  local b = rawButton(canvas, TILE, BRASS, GLOW)
+-- a canvas that fills a button
+local function frame(b)
   local c = construct("CanvasPanel", b)
   c:SetVisibility(NO_CLICKS)
   fillWith(b, c)
+  return c
+end
+-- a frame like the game's buttons have: a bronze line, and a small square in two of its corners
+local function corners(canvas, w, h)
+  at(canvas, box(canvas, CLEAR, BRASS, 1, 0), 0, 0, 5, 5)
+  at(canvas, box(canvas, CLEAR, BRASS, 1, 0), w - 5, h - 5, 5, 5)
+end
+local function wordButton(canvas, x, y, w, h, label, run, size)
+  local b = rawButton(canvas, TILE, BRASS, GLOW)
+  local c = frame(b)
   corners(c, w, h)
   size = size or 11
   local t = text(c, size, WHITE, label)
@@ -397,9 +387,7 @@ end
 -- text that can be clicked, without a frame: tabs, and the heads of lists with a small triangle
 local function textButton(canvas, x, y, w, h, label, run, size, triangle)
   local b = rawButton(canvas, CLEAR, nil, rgba(.09, .08, .068, .6))
-  local c = construct("CanvasPanel", b)
-  c:SetVisibility(NO_CLICKS)
-  fillWith(b, c)
+  local c = frame(b)
   size = size or 10
   local t = text(c, size, WHITE, label)
   t:SetTextOverflowPolicy(1); t:SetClipping(1)
@@ -424,12 +412,6 @@ end
 
 local act = {} -- what the buttons do
 
-local function frame(b)
-  local c = construct("CanvasPanel", b)
-  c:SetVisibility(NO_CLICKS)
-  fillWith(b, c)
-  return c
-end
 local function newTile(g)
   local icon, long = pictureOf(g.cut)
   local b = rawButton(S.inside, TILE, rgba(.05, .035, .022), GLOW)
@@ -467,7 +449,7 @@ local function newCut(cut)
   local c = frame(b)
   gemImage(c, icon, { .75, .72, .66 }, TILE_W / 2, 30, 44)
   gemImage(c, icon .. "-side", { .75, .72, .66 }, TILE_W - 13, 11, 22)
-  local label = text(c, 8, WHITE, cut)
+  local label = text(c, 8, WHITE, titleOf(cut))
   label:SetJustification(1); label:SetAutoWrapText(true)
   at(c, label, 2, 55, TILE_W - 4, 30)
   local count = caption(c, "", 2, 85, TILE_W - 4, 7, rgba(.45, .37, .27))
@@ -515,8 +497,16 @@ local function layout()
       end
     end
   end
+  local list, cutRank = {}, {}
+  for cut in pairs(cuts) do list[#list + 1] = cut end
+  table.sort(list, function(a, b)
+    local ta, tb = titleOf(a), titleOf(b)
+    if ta ~= tb then return ta < tb end
+    return a < b
+  end)
+  for i, cut in ipairs(list) do cutRank[cut] = i end
   local groupOf = set.group == "colour" and function(g) return familyRank[g.family], g.family end
-    or set.group == "cut" and function(g) return g.cut, g.cut end or function() return 0, nil end
+    or set.group == "cut" and function(g) return cutRank[g.cut], titleOf(g.cut) end or function() return 0, nil end
   local better = SORTS[set.sort]
   table.sort(gems, function(a, b)
     local ga, gb = groupOf(a), groupOf(b)
@@ -527,11 +517,8 @@ local function layout()
     return a.id < b.id
   end)
   S.place, S.queue = {}, {}
-  local y, col, group, heads, last = 0, 0, nil, 0, nil
+  local y, col, heads, last = 0, 0, 0, nil
   if choosing then
-    local list = {}
-    for cut in pairs(cuts) do list[#list + 1] = cut end
-    table.sort(list)
     for i, cut in ipairs(list) do
       local tile = S.cuts[cut] or newCut(cut)
       say(tile.count, cuts[cut] .. (cuts[cut] == 1 and " gem" or " gems"))
@@ -570,7 +557,7 @@ local function layout()
     if b.family and there then b.slot:SetPosition({ X = x, Y = 47 }); b.under:SetPosition({ X = x - 2, Y = 45 }); x = x + S.step end
     show(b.line, colourFilter == b.family)
   end
-  say(S.cutButton.text, choosing and short("Back to gems") or cutFilter and cutFilter .. "  ×" or "All cuts")
+  say(S.cutButton.text, choosing and short("Back to gems") or cutFilter and titleOf(cutFilter) .. "  ×" or "All cuts")
   say(S.groupButton.text, short(GROUP_NAMES[set.group]))
   say(S.sortButton.text, short(SORT_NAMES[set.sort]))
   tint(S.cutButton.text, (cutFilter or choosing) and GOLD or WHITE)
@@ -820,7 +807,7 @@ local function menu(canvas, head, key, order, names, w)
   head.menu, head.holder, head.options = key, holder, {}
   for i, v in ipairs(order) do
     local b = textButton(holder, 4, 4 + (i - 1) * 26, w - 8, 26, names[v], act.choose, 10)
-    b.key, b.value, b.option = key, v, true
+    b.key, b.value = key, v
     head.options[i] = b
   end
   holder:SetVisibility(COLLAPSED); S.seen[holder] = COLLAPSED
@@ -918,7 +905,7 @@ local function pages()
   end
 end
 -- the edge follows the mouse for as long as it is held
-local function drag(bench)
+local function drag()
   local held = S.grip:IsPressed()
   if held then
     local lib = find("/Script/UMG.Default__WidgetLayoutLibrary")
@@ -995,17 +982,17 @@ local function publish(now)
 end
 
 local births = 0
-local function close(owner)
+local function close()
   if not S then return end
   local s = S
-  if s.kind == "bench" then owner = findBench() else owner = anyInventory() end
-  local bench = s.kind == "bench" and owner or nil
+  local bench = s.kind == "bench" and findBench() or nil
+  local owner = bench or s.kind == "inventory" and anyInventory() or nil
   if alive(s.host) and s.host:IsInViewport() then
     if s.open and bench then pcall(unhover) end
     s.host:RemoveFromParent()
   end
   if s.open and bench then shift(bench, 0) end
-  if s.open and owner and alive(owner) then try("showing the list", drawList, owner, true) end
+  if s.open and alive(owner) then try("showing the list", drawList, owner, true) end
   if s.kind == "bench" then tell("GemGrid.dock", ""); tell("GemGrid.alive", 0) end
   S = nil
 end
@@ -1104,8 +1091,10 @@ local function learn(bench)
   local lib, items, shapes = find(LIB), bench.SortedItemArray, keeper and keeper.GemMeshDatas
   for i = 1, #items do
     local id = gemId(items[i])
-    if want[id] then known[id] = try("a gem could not be read", describe, lib, S.pc, items[i], id, shapes) or { id = id, full = "Unknown gem", mineral = "Unknown", cut = "Other", q = 1, weight = 1, price = 0, color = { .5, .5, .5 }, family = "White", hue = 0 } end
+    if want[id] then known[id] = try("a gem could not be read", describe, lib, S.pc, items[i], id, shapes) or { id = id, full = "Unknown gem", mineral = "Unknown", written = "Other", q = 1, weight = 1, price = 0, color = { .5, .5, .5 }, family = "White", hue = 0 } end
   end
+  -- a gem without a shape goes with those that have one and are written the same
+  for _, g in pairs(known) do if g.written then g.cut = keys[g.written] or g.written end end
   S.dirty = true
 end
 
@@ -1129,21 +1118,20 @@ local function study(g)
     end
     if #T == 0 then error("this gem has no shape", 0) end
   end)
-  if not ok then failed[cutKey[g.cut] or g.cut] = true; log("no picture of the cut " .. g.cut .. ": " .. tostring(why)); return end
+  if not ok then failed[g.cut] = true; log("no picture of the cut " .. g.cut .. ": " .. tostring(why)); return end
   local name = ownFile(g.cut)
-  studying = { cut = cutKey[g.cut] or g.cut, job = coroutine.create(function()
+  studying = { cut = g.cut, job = coroutine.create(function()
     local long = drawer.draw(V, T, FOLDER .. "/icons/" .. name) / math.max(g.weight, .01) ^ (1 / 3)
     local f = io.open(FOLDER .. "/icons/" .. name .. ".txt", "w")
     if not f then error("cannot write", 0) end
-    local ok = f:write(string.format("%.3f", long), "\n", g.cut, "\n")
+    local ok = f:write(string.format("%.3f", long), "\n", titleOf(g.cut), "\n")
     if not (f:close() and ok) then os.remove(FOLDER .. "/icons/" .. name .. ".txt"); error("cannot write", 0) end
   end) }
 end
 -- takes the tile out of the list of cuts, so that it is built with the new picture
-local function forgetCut(key)
-  for cut, tile in pairs(S.cuts) do
-    if (cutKey[cut] or cut) == key then tile.w:RemoveFromParent(); S.cuts[cut] = nil; S.dirty = true end
-  end
+local function forgetCut(cut)
+  local tile = S.cuts[cut]
+  if tile then tile.w:RemoveFromParent(); S.cuts[cut] = nil; S.dirty = true end
 end
 local function studyOn()
   local stop = os.clock() + .004
@@ -1162,7 +1150,7 @@ local function point()
   if over ~= S.over then S.over = over; S.note = nil; if S.kind == "bench" then try("preview", hover, over) end end
   local g = over and known[over]
   say(S.info, S.note or g and string.format("%s  ·  %.1f g  ·  %s%s%s", g.full, g.weight, S.kind == "inventory" and S.prices and thousands(g.price) .. "  ·  " or "", g.family, S.used[over] and "  ·  in use" or "")
-    or S.shown .. " of " .. S.listed .. " gems" .. (S.pasted > 0 and "  ·  " .. S.pasted .. (S.pasted == 1 and " paste stone" or " paste stones") .. " in this piece" or "") .. (colourFilter and "  ·  " .. colourFilter or "") .. (cutFilter and "  ·  " .. cutFilter or ""))
+    or S.shown .. " of " .. S.listed .. " gems" .. (S.pasted > 0 and "  ·  " .. S.pasted .. (S.pasted == 1 and " paste stone" or " paste stones") .. " in this piece" or "") .. (colourFilter and "  ·  " .. colourFilter or "") .. (cutFilter and "  ·  " .. titleOf(cutFilter) or ""))
 end
 
 local function tick()
@@ -1186,14 +1174,14 @@ local function tick()
       end
       if S.again then break end
     end
-    if S.again then close(select(2, findPlace())); nextPc = 0 end
+    if S.again then close(); nextPc = 0 end
   end
   if not S or now >= S.look then
     if not S then if now < nextPc then return end nextPc = now + .1 end
     local kind, bench, win = findPlace()
-    if not bench then close(nil); broken = nil; return end
+    if not bench then close(); broken = nil; return end
     if broken then return end
-    if S and S.kind ~= kind then local other; if S.kind == "bench" then other = findBench() else other = findInventory() end; close(other) end
+    if S and S.kind ~= kind then close() end
     if not kind then return end
     if not S then open(pc_, kind, bench, win) end
     S.look = now + .1
@@ -1246,12 +1234,12 @@ local COPY = tostring({}) .. os.clock()
 tell("GemGrid.copy", COPY)
 local function mine() return ask("GemGrid.copy") == COPY end
 LoopInGameThreadWithDelay(1, function()
-  if not mine() then if S then pcall(function() close(select(2, findPlace())) end); S = nil end return end
+  if not mine() then if S then pcall(close); S = nil end return end
   local ok, err = pcall(tick)
   if not ok then
     log("ERROR " .. tostring(err))
     broken = true
-    pcall(function() close(select(2, findPlace())) end)
+    pcall(close)
     S = nil
   end
 end)

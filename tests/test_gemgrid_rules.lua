@@ -193,3 +193,46 @@ assert(not zooms(label('Lightest first')), 'an open list')
 assert(zooms(beside_the_panel()), 'beside the panel')
 press(tiles()[1].w); pawn.CurrentJewelryCompPhantom = piece(); run(30)
 assert(zooms(beside_the_panel()), 'beside the panel, with a gem in hand')
+
+---- test: two cuts with the same translation stay apart
+at_the_bench()
+expect_log('no picture of the cut 椭圆')
+local count = { oval = 0, pear = 0 }
+for _, g in ipairs(GEMS) do
+  local cut = g.full:match(' (%a+) Cut$')
+  if (cut == 'Oval' or cut == 'Pear') and not g.full:find('Double') and mesh_of(g) then
+    count[cut:lower()] = count[cut:lower()] + 1
+    g.full = g.full:gsub(cut .. ' Cut$', '椭圆')
+    mesh_of(g).DA_Item.Name = str('椭圆')
+  end
+end
+add_gem('Perfect Musgravite 椭圆', 901) -- has no shape, so it could be either
+run(60)
+local function same_name()
+  press(label('All cuts')); run(5)
+  local found = {}
+  for _, t in ipairs(tiles()) do if name(t):find('椭圆', 1, true) then found[pictures(t)[1]] = t end end
+  return found
+end
+for _, cut in ipairs({ 'oval', 'pear' }) do
+  press(same_name()[cut .. '.png'].w); run(10)
+  assert(#tiles() == count[cut], cut .. ': ' .. #tiles() .. ' gems, not ' .. count[cut])
+  for _, t in ipairs(tiles()) do assert(pictures(t)[1] == cut .. '.png', pictures(t)[1]) end
+  press(label('椭圆  ×')); run(5)
+end
+assert(pictures(tile('66.6 g'))[1] == 'mosaic.png')
+press(same_name()['round.png'].w); run(10)
+assert(#tiles() == 1 and pictures(tiles()[1])[1] == 'round.png', 'the gem that could be either has a neutral picture')
+press(label('椭圆  ×')); run(5)
+press(label('By colour')); run(3); press(label('By cut')); run(10)
+assert(text_shown('椭圆   ' .. count.oval) and text_shown('椭圆   ' .. count.pear), 'a group for each')
+
+---- test: a gem without a shape goes with the cut that is written the same
+at_the_bench()
+run(60)
+assert(not mesh_of(GEMS[7]) and GEMS[7].full:find('Round Brilliant Cut'))
+assert(pictures(tile('28.9 g'))[1] == 'round.png')
+press(label('All cuts')); run(5)
+local n = 0
+for _, t in ipairs(tiles()) do if name(t):find('^Round Brilliant') then n = n + 1 end end
+assert(n == 1, n .. ' cuts called Round Brilliant')
