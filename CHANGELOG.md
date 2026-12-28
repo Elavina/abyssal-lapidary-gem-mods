@@ -1,7 +1,7 @@
 # Changelog
 
 ## GemGrid 1.0.6
-- The size of each gem comes from its own shape, so gems compare as they really do. The size used to be estimated from weight and cut, which was up to a fifth off for some cuts.
+- The size of each gem comes from its own shape, where the game has it, so gems compare as they really do. The size used to be estimated from weight and cut, which was up to a fifth off for some cuts.
 - Tried with version 1.0.8 of the game.
 
 ## MeleeStones 1.0.4
