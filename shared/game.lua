@@ -1,94 +1,107 @@
--- What GemGrid and MeleeStones both need of the game: names, lookups, safe calls, the log, and the variables they share.
--- This file is the same in both mods. Loaded with dofile, it returns a function that takes the name of the mod.
+-- What GemGrid and MeleeStones both need of the game: names, lookups, safe calls, the log, and the variables they
+-- share. This file is the same in both mods. Loaded with dofile, it returns a function that takes the name of the mod.
 return function(MOD)
+  local M = {}
+
   -- names in the game's files, which are the same in every language
-  local ITEM_ID = "GUID_44_CF0465C64EEA089B43C7A499DA43F817"
-  local DETAILS = "Details_16_08FF735E42DE547762A391ADC75E158A"
-  local PRICE = "Price_41_F5E48C544D681677211CA3975B2E0158"
-  local GEMS = 3 -- the game's number for faceted gems in the inventory
-  local LIB = "/Game/AGCMC/Misc/FunctionLibraryGCMC.Default__FunctionLibraryGCMC_C"
+  M.ITEM_ID = "GUID_44_CF0465C64EEA089B43C7A499DA43F817"
+  M.DETAILS = "Details_16_08FF735E42DE547762A391ADC75E158A"
+  M.PRICE = "Price_41_F5E48C544D681677211CA3975B2E0158"
+  M.GEMS = 3 -- the game's number for faceted gems in the inventory
+  M.LIB = "/Game/AGCMC/Misc/FunctionLibraryGCMC.Default__FunctionLibraryGCMC_C"
   local BENCH = "BP_AdornmentWorkbench_C" -- what the player controls at the Jewellery Bench
+
+  M.DEEPEST = 40 -- no part of the screen lies in more others than this
   local LIFE = 1.5 -- seconds: a mod that has not said it is alive for this long is gone
-  local DEEPEST = 40 -- no part of the screen lies in more others than this
-  local TAG = "[" .. MOD .. "] "
 
   ---------------------------------------------------------------- log and safe calls
 
+  function M.log(message)
+    print("[" .. MOD .. "] " .. tostring(message) .. "\n")
+  end
+
   local reported = {}
-  local function log(s)
-    print(TAG .. tostring(s) .. "\n")
-  end
-  local function once(s)
-    s = tostring(s)
-    if not reported[s] then
-      reported[s] = true
-      log(s)
+  function M.once(message)
+    message = tostring(message)
+    if not reported[message] then
+      reported[message] = true
+      M.log(message)
     end
   end
-  -- Calling a method on an object that the game has destroyed crashes the game, and pcall does not help. So this comes before every call.
-  local function alive(o)
-    return type(o) == "userdata" and o:IsValid()
+
+  -- Calling a method on an object that the game has destroyed crashes the game, and pcall does not help. So this comes
+  -- before every call.
+  function M.alive(object)
+    return type(object) == "userdata" and object:IsValid()
   end
-  local function find(path)
-    local o = StaticFindObject(path)
-    if alive(o) then
-      return o
+
+  function M.find(path)
+    local object = StaticFindObject(path)
+    if not M.alive(object) then
+      error("not loaded: " .. path, 0)
     end
-    error("not loaded: " .. path, 0)
+    return object
   end
-  local function try(what, fn, ...)
-    local ok, v = pcall(fn, ...)
+
+  -- Returns what fn returns, or writes the error to the log, each only once, and returns nothing.
+  function M.try(what, fn, ...)
+    local ok, result = pcall(fn, ...)
     if ok then
-      return v
+      return result
     end
-    once(what .. ": " .. tostring(v))
+    M.once(what .. ": " .. tostring(result))
   end
-  local function className(o)
-    return o:GetClass():GetFName():ToString()
+
+  function M.className(object)
+    return object:GetClass():GetFName():ToString()
   end
 
   ---------------------------------------------------------------- shared variables of UE4SS
 
   -- what other mods can see of this one, and this one of them; "alive" is the time of the last sign of life
-  local function tell(name, v)
+  function M.tell(name, value)
     pcall(function()
-      ModRef:SetSharedVariable(name, v)
+      ModRef:SetSharedVariable(name, value)
     end)
   end
-  local function ask(name)
-    local ok, v = pcall(function()
+
+  function M.ask(name)
+    local ok, value = pcall(function()
       return ModRef:GetSharedVariable(name)
     end)
-    return ok and v or nil
+    return ok and value or nil
   end
-  local function present(mod)
-    local t = ask(mod .. ".alive")
-    return type(t) == "number" and math.abs(os.clock() - t) < LIFE
+
+  function M.present(mod)
+    local lastSign = M.ask(mod .. ".alive")
+    return type(lastSign) == "number" and math.abs(os.clock() - lastSign) < LIFE
   end
-  -- Only one copy runs: should the player have it twice (say from the Workshop and by hand), the last one started does the work.
-  -- Returns a function that says whether this copy is that one.
-  local function onlyCopy()
-    local COPY = tostring({}) .. os.clock()
-    tell(MOD .. ".copy", COPY)
+
+  -- Only one copy runs: should the player have it twice (say from the Workshop and by hand), the last one started does
+  -- the work. Returns a function that says whether this copy is that one.
+  function M.onlyCopy()
+    local thisCopy = tostring({}) .. os.clock()
+    M.tell(MOD .. ".copy", thisCopy)
     return function()
-      return ask(MOD .. ".copy") == COPY
+      return M.ask(MOD .. ".copy") == thisCopy
     end
   end
 
   ---------------------------------------------------------------- gems
 
-  local function guidText(g)
-    return string.format("%08X%08X%08X%08X", g.A & 0xffffffff, g.B & 0xffffffff, g.C & 0xffffffff, g.D & 0xffffffff)
-  end
-  local function gemId(item)
-    return guidText(item[ITEM_ID])
+  function M.guidText(guid)
+    local a, b, c, d = guid.A, guid.B, guid.C, guid.D
+    return string.format("%08X%08X%08X%08X", a & 0xffffffff, b & 0xffffffff, c & 0xffffffff, d & 0xffffffff)
   end
 
-  local function srgb(c)
-    c = math.max(0, math.min(1, c))
-    return c <= 0.0031308 and c * 12.92 or 1.055 * c ^ (1 / 2.4) - 0.055
+  -- the number of a gem as text, which also serves as a key
+  function M.gemId(item)
+    return M.guidText(item[M.ITEM_ID])
   end
-  -- the families of colours by their hue in degrees, each up to this one
+
+  ---------------------------------------------------------------- the families of colours
+
+  -- by their hue in degrees, each up to this one
   local HUES = {
     { 10, "Red" },
     { 38, "Orange" },
@@ -100,80 +113,104 @@ return function(MOD)
     { 345, "Pink" },
     { math.huge, "Red" },
   }
+  local WHITE_BELOW = 0.13 -- saturation: paler ones are white
+  local PINK_BELOW = 0.5 -- saturation: paler reds are pink
+  local BROWN_BELOW = 0.35 -- saturation: paler ones are brown, in these hues
   local BROWN_FROM, BROWN_TO = 15, 50
-  local WHITE_BELOW, BROWN_BELOW, PINK_BELOW = 0.13, 0.35, 0.5 -- saturation: paler ones are white; in the hues of brown, brown; in those of red, pink
   local LIGHT_BLUE = 0.35 -- a blue with more green than this
-  local function family(c)
-    local r, g, b = srgb(c[1]), srgb(c[2]), srgb(c[3])
-    local hi, lo = math.max(r, g, b), math.min(r, g, b)
-    local d, h = hi - lo, 0
-    local s = hi > 0 and d / hi or 0
-    if d > 0 then
-      if hi == r then
-        h = (g - b) / d % 6
-      elseif hi == g then
-        h = (b - r) / d + 2
-      else
-        h = (r - g) / d + 4
-      end
-      h = h * 60
+
+  -- from the engine's linear colours to those of the screen
+  local function srgb(value)
+    value = math.max(0, math.min(1, value))
+    if value <= 0.0031308 then
+      return value * 12.92
     end
-    if s < WHITE_BELOW then
-      return "White", h
+    return 1.055 * value ^ (1 / 2.4) - 0.055
+  end
+
+  local function hueAndSaturation(r, g, b)
+    local high, low = math.max(r, g, b), math.min(r, g, b)
+    local range = high - low
+    if range <= 0 then
+      return 0, 0
     end
-    if h >= BROWN_FROM and h < BROWN_TO and s < BROWN_BELOW then
-      return "Brown", h
+    local hue
+    if high == r then
+      hue = (g - b) / range % 6
+    elseif high == g then
+      hue = (b - r) / range + 2
+    else
+      hue = (r - g) / range + 4
+    end
+    return hue * 60, range / high
+  end
+
+  -- Takes a linear colour { r, g, b } and returns the name of its family, and its hue.
+  function M.family(color)
+    local hue, saturation = hueAndSaturation(srgb(color[1]), srgb(color[2]), srgb(color[3]))
+    if saturation < WHITE_BELOW then
+      return "White", hue
+    end
+    if hue >= BROWN_FROM and hue < BROWN_TO and saturation < BROWN_BELOW then
+      return "Brown", hue
     end
     local name
-    for _, f in ipairs(HUES) do
-      if h < f[1] then
-        name = f[2]
+    for _, family in ipairs(HUES) do
+      if hue < family[1] then
+        name = family[2]
         break
       end
     end
-    if name == "Red" and s < PINK_BELOW then
+    if name == "Red" and saturation < PINK_BELOW then
       name = "Pink"
-    elseif name == "Blue" and c[2] > LIGHT_BLUE then
+    elseif name == "Blue" and color[2] > LIGHT_BLUE then
       name = "Light blue"
     end
-    return name, h
+    return name, hue
   end
 
   ---------------------------------------------------------------- where the player is, and what is there
 
-  local function findBench(pc)
-    if not alive(pc) then
+  function M.findBench(pc)
+    if not M.alive(pc) then
       return
     end
     local pawn = pc.Pawn
-    if not alive(pawn) or className(pawn) ~= BENCH then
+    if not M.alive(pawn) or M.className(pawn) ~= BENCH then
       return
     end
     local bench = pawn.WBP_JewelryMaking
-    if alive(bench) and bench:IsVisible() then
+    if M.alive(bench) and bench:IsVisible() then
       return bench, pawn
     end
   end
-  local function findShapes() -- the actor that keeps the shapes of all gems, or nil
-    local o = FindFirstOf("BP_FacetStoneSaveActor_C")
-    if alive(o) then
-      return o
+
+  -- the actor that keeps the shapes of all gems, or nil
+  function M.findShapes()
+    local keeper = FindFirstOf("BP_FacetStoneSaveActor_C")
+    if M.alive(keeper) then
+      return keeper
     end
   end
-  -- Is this really on the screen: the part itself and everything it lies in. veiled(w): may this one be see-through all the same?
-  local function onScreen(part, veiled)
+
+  -- Is this really on the screen: the part itself and everything it lies in. veiled(w): may this one be see-through all
+  -- the same?
+  function M.onScreen(part, veiled)
     local w = part
-    for _ = 1, DEEPEST do
-      if not w:IsVisible() or w ~= part and w:GetRenderOpacity() < 0.05 and not veiled(w) then
+    for _ = 1, M.DEEPEST do
+      if not w:IsVisible() then
+        return false
+      end
+      if w ~= part and w:GetRenderOpacity() < 0.05 and not veiled(w) then
         return false
       end
       local up = w:GetParent()
-      if not alive(up) then
+      if not M.alive(up) then
         return true
       end
-      if className(up) == "WidgetSwitcher" then -- only one of its pages is shown
+      if M.className(up) == "WidgetSwitcher" then -- only one of its pages is shown
         local page = up:GetActiveWidget()
-        if not alive(page) or page:GetAddress() ~= w:GetAddress() then
+        if not M.alive(page) or page:GetAddress() ~= w:GetAddress() then
           return false
         end
       end
@@ -181,38 +218,17 @@ return function(MOD)
     end
     return true
   end
-  -- Signs of something in the player's hand: the piece that follows the mouse, and a picture of it while it is not over the jewellery.
-  local function heldSigns(bench, pawn)
-    local signs, picture = {}, bench.SizeBox_CompPhantom
-    local piece = alive(pawn) and pawn.CurrentJewelryCompPhantom
-    signs.piece = alive(piece) and not piece:IsActorBeingDestroyed()
-    signs.picture = alive(picture) and picture:IsVisible() and picture:GetRenderOpacity() > 0.01
+
+  -- Signs of something in the player's hand: the piece that follows the mouse, and a picture of it while it is not over
+  -- the jewellery.
+  function M.heldSigns(bench, pawn)
+    local signs = {}
+    local picture = bench.SizeBox_CompPhantom
+    local piece = M.alive(pawn) and pawn.CurrentJewelryCompPhantom
+    signs.piece = M.alive(piece) and not piece:IsActorBeingDestroyed()
+    signs.picture = M.alive(picture) and picture:IsVisible() and picture:GetRenderOpacity() > 0.01
     return signs
   end
 
-  return {
-    ITEM_ID = ITEM_ID,
-    DETAILS = DETAILS,
-    PRICE = PRICE,
-    GEMS = GEMS,
-    LIB = LIB,
-    DEEPEST = DEEPEST,
-    log = log,
-    once = once,
-    alive = alive,
-    find = find,
-    try = try,
-    className = className,
-    tell = tell,
-    ask = ask,
-    present = present,
-    onlyCopy = onlyCopy,
-    guidText = guidText,
-    gemId = gemId,
-    family = family,
-    findBench = findBench,
-    findShapes = findShapes,
-    onScreen = onScreen,
-    heldSigns = heldSigns,
-  }
+  return M
 end
