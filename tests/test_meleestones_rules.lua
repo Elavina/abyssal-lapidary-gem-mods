@@ -185,3 +185,16 @@ open_panel()
 assert(not zooms(label('Pick up a stone')), 'a button')
 assert(not zooms(label('Pick up a stone').parent), 'between the buttons')
 assert(zooms(beside_the_panel()), 'beside the window')
+
+---- test: nothing is shown while the bench shows another page in place of the gem list
+local switcher, page = cls(widget('CanvasPanel'), 'WidgetSwitcher'), left
+left.parent, switcher.parent = switcher, ec
+switcher.GetActiveWidget = function() return page end
+run(60); assert(label('Paste stones'), 'the button')
+page = widget('CanvasPanel'); run(60)
+assert(not label('Paste stones'), 'the button lies on another page')
+page = left; open_panel()
+page = widget('CanvasPanel'); run(60)
+assert(not label('Pick up a stone'), 'the window lies on another page')
+page = left; run(60)
+assert(label('Pick up a stone'), 'and it comes back')
