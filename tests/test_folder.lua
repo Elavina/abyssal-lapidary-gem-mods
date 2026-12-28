@@ -27,5 +27,4 @@ local f = assert(open(MODS .. 'GemGrid/settings.txt'), 'settings were not saved'
 assert(f:read('a'):find('small=true')); f:close()
 press(label('Paste stones')); run(20)
 press(label('Pick up a stone')); run(5)
-assert(lent() == 1)
-assert(open(MODS .. 'MeleeStones/lent.txt')):close()
+assert(lent() == 1 and open(MODS .. 'MeleeStones/lent.txt'))
