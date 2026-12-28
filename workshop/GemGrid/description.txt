@@ -27,7 +27,7 @@ GemGrid only changes what you see. It writes nothing to your save, so you can re
 
 [h2]Good to know[/h2]
 [list]
-[*]Made for game version 1.0.7. A game update can break it until I update the mod. If the game misbehaves after a patch, switch your mods off first.
+[*]Made for game version 1.0.8. A game update can break it until I update the mod. If the game misbehaves after a patch, switch your mods off first.
 [*]So far it has been played on one PC, in English at 4K. Other languages and screen sizes should work but are little tested. The mod's own buttons are in English.
 [*]Something wrong? Please leave a comment with your screen size, the game's language and the lines with [GemGrid] from GCMC/Binaries/Win64/ue4ss/UE4SS.log.
 [/list]
