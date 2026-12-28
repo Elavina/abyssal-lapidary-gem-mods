@@ -1,5 +1,8 @@
 # Changelog
 
+## GemGrid Unreleased
+- Each gem is shown at its own true size, measured from its shape. The size used to be estimated from weight and cut, which was up to a fifth off for some cuts.
+
 ## GemGrid 1.0.5
 - All cuts have a picture, also those that a game update adds. The mod draws them on your PC from the shapes in the game's files, once, in the first seconds of play. Until then gems are shown as plain discs.
 - The size of a gem on its tile comes from the shape of its cut.

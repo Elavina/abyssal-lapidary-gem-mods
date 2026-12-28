@@ -33,6 +33,6 @@ Most needed first: all times and delays; the preview shift (620, 372) and the pa
 - CONTRIBUTING.md: "Trying a change" should mention `enabled.txt`, and the rules against crashes should say never to read a TArray past its length, as UE4SS then makes the game's array longer.
 - Drawing pauses after a number of facets, whatever their size: cuts with few large ones (PointCut, French, TableCut) take 5 to 7 ms in one step.
 - The game's preview may blink when the tile under the mouse is swapped for one with its picture.
-- No test covers the sizes on the tiles (`DENSITY`, the length of the plain disc and of each cut), nor the mark of the selected gem after its tile was swapped.
-- Weight per volume differs between cuts, so a few are not shown quite as large as the real gem: hexagon -19 %, Peruzzi +13 %, others within 11 %.
+- No test covers the mark of the selected gem after its tile was swapped.
+- Sizes on the tiles come from each gem's own shape. Only a gem without one is estimated from weight and cut, up to a fifth off, as weight per volume differs between gems. Still to be seen in the game: whether the auction's lots have shapes.
 - Still to be tried in the game: Steam's "verify files" with the drawn pictures in the folder.
