@@ -14,10 +14,24 @@ return function(game, PICTURES, state, instead)
   local FONTS = "/Game/AGCMC/UIMisc/Fonts/SourceHanSerifSC-"
 
   local function rgba(r, g, b, a) return { R = r, G = g, B = b, A = a or 1 } end
-  local WHITE, GOLD = rgba(.76, .62, .44), rgba(1, .86, .62) -- the game's cream, and its brighter text
-  local DARK, BRASS, CLEAR, TILE, GLOW = rgba(.002, .0015, .001, .93), rgba(.27, .165, .092), rgba(0, 0, 0, 0), rgba(.006, .005, .004, .9), rgba(.09, .08, .068, .9)
-  local COLLAPSED, NO_CLICKS, NO_CLICKS_SELF = 1, 3, 4 -- ESlateVisibility
+  -- the colours of both mods
+  local WHITE, GOLD, MUTED = rgba(.76, .62, .44), rgba(1, .86, .62), rgba(.45, .37, .27) -- text: the game's cream, its brighter text, and small print
+  local BRASS, BRONZE, RULE = rgba(.27, .165, .092), rgba(.42, .27, .16), rgba(.12, .075, .043) -- lines: of buttons, of panels, between parts
+  local DARK, CLEAR = rgba(.002, .0015, .001, .93), rgba(0, 0, 0, 0) -- behind a panel, and nothing at all
+  local TILE, GLOW, TILE_EDGE = rgba(.006, .005, .004, .9), rgba(.09, .08, .068, .9), rgba(.05, .035, .022) -- buttons, also with the mouse on them
+  local CHOSEN = rgba(1, .9, .75, .07) -- over what is chosen, with a line of GOLD
+
+  local TILE_W, TILE_H, GAP = 92, 100, 5 -- a tile with a gem or a cut, and the room between two
+  local LINE = 1.95 -- height of a line of text, by the size of its letters
+
+  -- UMG's numbers
+  local VISIBLE, COLLAPSED, NO_CLICKS, NO_CLICKS_SELF = 0, 1, 3, 4 -- ESlateVisibility
   local FILL = 0 -- EHorizontalAlignment, EVerticalAlignment
+  local CENTER = 1 -- ETextJustify
+  local ELLIPSIS = 1 -- ETextOverflowPolicy
+  local NO_CLIPPING, CLIP = 0, 1 -- EWidgetClipping
+  local ALWAYS = 1 -- EConsumeMouseWheel
+  local ROUNDED_BOX = 4 -- ESlateBrushDrawType
 
   local function construct(class, outer)
     local o = StaticConstructObject(find("/Script/UMG." .. class), outer)
@@ -27,7 +41,7 @@ return function(game, PICTURES, state, instead)
   local function pad(n) return { Left = n, Top = n, Right = n, Bottom = n } end
   local function paint(brush, fill, line, width, radius)
     local r, o = radius or 0, brush.OutlineSettings
-    brush.DrawAs = 4 -- rounded box
+    brush.DrawAs = ROUNDED_BOX
     brush.TintColor = { SpecifiedColor = fill, ColorUseRule = 0 }
     o.RoundingType = 0
     o.CornerRadii = { X = r, Y = r, Z = r, W = r }
@@ -64,6 +78,8 @@ return function(game, PICTURES, state, instead)
     if s then tb:SetText(FText(s)) end
     return tb
   end
+  -- one line of text; what is too long for its place ends in "..."
+  local function oneLine(tb) tb:SetTextOverflowPolicy(ELLIPSIS); tb:SetClipping(CLIP) end
   local function at(canvas, child, x, y, w, h)
     local slot = canvas:AddChildToCanvas(child)
     if not alive(slot) then error("could not place a part of the panel", 0) end
@@ -99,8 +115,8 @@ return function(game, PICTURES, state, instead)
     local wheel = construct("ScrollBox", back)
     game.try("mouse wheel", function()
       wheel.WidgetStyle.VerticalScrolledContentPadding = pad(0) -- by default 1 at the bottom: enough to make the panel scroll
-      wheel:SetClipping(0) -- the diamond stands out above the edge
-      wheel:SetConsumeMouseWheel(1)
+      wheel:SetClipping(NO_CLIPPING) -- the diamond stands out above the edge
+      wheel:SetConsumeMouseWheel(ALWAYS)
     end)
     fillWith(back, wheel)
     local page = construct("CanvasPanel", wheel)
@@ -197,15 +213,17 @@ return function(game, PICTURES, state, instead)
     corners(c, w, h)
     size = size or 11
     local t = text(c, size, WHITE, label)
-    t:SetJustification(1); t:SetTextOverflowPolicy(1); t:SetClipping(1)
-    at(c, t, 4, (h - size * 1.95) / 2, w - 8, size * 1.95)
+    t:SetJustification(CENTER); oneLine(t)
+    at(c, t, 4, (h - size * LINE) / 2, w - 8, size * LINE)
     return register({ w = b, text = t, run = run, slot = at(canvas, b, x, y, w, h) })
   end
 
   return {
-    WHITE = WHITE, GOLD = GOLD, DARK = DARK, BRASS = BRASS, CLEAR = CLEAR, TILE = TILE, GLOW = GLOW,
-    COLLAPSED = COLLAPSED, NO_CLICKS_SELF = NO_CLICKS_SELF,
-    rgba = rgba, construct = construct, paint = paint, box = box, rawButton = rawButton, text = text, at = at, fillWith = fillWith,
+    WHITE = WHITE, GOLD = GOLD, MUTED = MUTED, BRASS = BRASS, BRONZE = BRONZE, RULE = RULE, DARK = DARK, CLEAR = CLEAR,
+    TILE = TILE, GLOW = GLOW, TILE_EDGE = TILE_EDGE, CHOSEN = CHOSEN,
+    TILE_W = TILE_W, TILE_H = TILE_H, GAP = GAP, LINE = LINE,
+    VISIBLE = VISIBLE, COLLAPSED = COLLAPSED, NO_CLICKS_SELF = NO_CLICKS_SELF, CENTER = CENTER,
+    rgba = rgba, construct = construct, paint = paint, box = box, rawButton = rawButton, text = text, oneLine = oneLine, at = at, fillWith = fillWith,
     openLayer = openLayer, pageScale = pageScale, place = place, wheelPage = wheelPage,
     show = show, say = say, tint = tint, register = register, clicks = clicks,
     plain = plain, gemImage = gemImage, frame = frame, wordButton = wordButton,
