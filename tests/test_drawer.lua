@@ -1,7 +1,10 @@
--- drawer.lua: pictures of a cut from its shape
+-- Drawing: pictures of a cut from its shape
 -- mods: GemGrid
 ---- shared
-local drawer = dofile(MODS .. "GemGrid/Scripts/drawer.lua")
+local function part(name)
+  return dofile(MODS .. "GemGrid/Scripts/" .. name .. ".lua")
+end
+local drawer = part("drawer")(part("png"), part("shape"))
 local function draw(corners, triangles)
   local job, ok, pictures, long = coroutine.create(drawer.draw), nil, nil, nil
   repeat
