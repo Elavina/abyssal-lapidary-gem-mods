@@ -63,11 +63,8 @@ local function className(o) return o:GetClass():GetFName():ToString() end
 
 ---------------------------------------------------------------- gems
 
-local function gemId(item)
-  local g = item[ITEM_ID]
-  return string.format("%08X%08X%08X%08X", g.A & 0xffffffff, g.B & 0xffffffff, g.C & 0xffffffff, g.D & 0xffffffff)
-end
 local function guidText(g) return string.format("%08X%08X%08X%08X", g.A & 0xffffffff, g.B & 0xffffffff, g.C & 0xffffffff, g.D & 0xffffffff) end
+local function gemId(item) return guidText(item[ITEM_ID]) end
 
 local function srgb(c) c = math.max(0, math.min(1, c)); return c <= 0.0031308 and c * 12.92 or 1.055 * c ^ (1 / 2.4) - 0.055 end
 local function family(c)
@@ -94,10 +91,10 @@ end
 ---------------------------------------------------------------- widgets
 
 local function rgba(r, g, b, a) return { R = r, G = g, B = b, A = a or 1 } end
-local WHITE, GOLD, GREY = rgba(.76, .62, .44), rgba(1, .86, .62), rgba(.27, .23, .18) -- the game's cream, its brighter and its dimmed text
+local WHITE, GOLD = rgba(.76, .62, .44), rgba(1, .86, .62) -- the game's cream, and its brighter text
 local DARK, BRASS, CLEAR, TILE, GLOW = rgba(.002, .0015, .001, .93), rgba(.27, .165, .092), rgba(0, 0, 0, 0), rgba(.006, .005, .004, .9), rgba(.09, .08, .068, .9)
-local VISIBLE, COLLAPSED, NO_CLICKS, NO_CLICKS_SELF = 0, 1, 3, 4 -- ESlateVisibility
-local FILL, CENTER = 0, 2
+local COLLAPSED, NO_CLICKS, NO_CLICKS_SELF = 1, 3, 4 -- ESlateVisibility
+local FILL = 0 -- EHorizontalAlignment, EVerticalAlignment
 
 local function construct(class, outer)
   local o = StaticConstructObject(find("/Script/UMG." .. class), outer)
@@ -131,9 +128,9 @@ local function rawButton(outer, normal, line, hover)
   b.IsFocusable = false -- the keyboard stays with the game
   return b
 end
-local function text(outer, size, color, s, weight)
+local function text(outer, size, color, s)
   local tb = construct("TextBlock", outer)
-  weight = weight or size <= 10 and "SemiBold" or "Medium" -- small letters are drawn thinner, which makes them look far apart
+  local weight = size <= 10 and "SemiBold" or "Medium" -- small letters are drawn thinner, which makes them look far apart
   local name = "SourceHanSerifSC-" .. weight .. "_Font"
   local font = StaticFindObject(FONTS .. weight .. "_Font." .. name)
   if alive(font) then tb.Font.FontObject = font; tb.Font.TypefaceFontName = FName("None") end
@@ -144,13 +141,6 @@ local function text(outer, size, color, s, weight)
   if s then tb:SetText(FText(s)) end
   return tb
 end
--- the largest size, up to most, at which this fits into so many units
-local ADVANCE = { 253, 335, 417, 598, 573, 948, 792, 218, 385, 385, 482, 593, 332, 359, 332, 380, 578, 468, 579, 578, 577, 579, 579, 571, 579, 582, 332, 332, 593, 593, 593, 455, 946, 735, 692, 697, 781, 660, 640, 750, 860, 417, 418, 752, 635, 990, 807, 777, 660, 777, 736, 584, 680, 809, 725, 1075, 715, 695, 617, 360, 380, 360, 593, 580, 442, 573, 658, 554, 646, 562, 396, 584, 677, 342, 325, 632, 346, 994, 674, 612, 657, 626, 484, 488, 382, 667, 565, 859, 584, 570, 509, 378, 328, 378, 593 }
-local function fitting(s, most, width)
-  local sum = 0
-  for _, c in utf8.codes(s) do sum = sum + (ADVANCE[c - 31] or c < 0x2000 and 560 or c < 0x2E80 and 300 or 1000) - 12 end
-  return math.min(most, math.max(5.5, math.floor(width / (sum / 1000 * 4 / 3) * 10) / 10))
-end
 local function at(canvas, child, x, y, w, h)
   local slot = canvas:AddChildToCanvas(child)
   if not alive(slot) then error("could not place a part of the panel", 0) end
@@ -158,10 +148,10 @@ local function at(canvas, child, x, y, w, h)
   slot:SetPosition({ X = x, Y = y }); slot:SetSize({ X = w, Y = h })
   return slot
 end
-local function fillWith(parent, child, how)
+local function fillWith(parent, child)
   local slot = parent:SetContent(child)
   if not alive(slot) then error("could not fill a part of the panel", 0) end
-  slot:SetPadding(pad(0)); slot:SetHorizontalAlignment(how or FILL); slot:SetVerticalAlignment(how or FILL)
+  slot:SetPadding(pad(0)); slot:SetHorizontalAlignment(FILL); slot:SetVerticalAlignment(FILL)
 end
 
 -- an empty full screen layer: one of the game's small widgets with its contents swapped for a canvas
@@ -219,7 +209,7 @@ local function findShapes() -- the actor that keeps the shapes of all gems
 end
 -- is the gem list on the screen: the list and everything it lies in. The list itself and its window may be hidden by GemGrid.
 local function onScreen(part)
-  local w, name = part, nil
+  local w = part
   for _ = 1, 40 do
     if not w:IsVisible() then return false end
     if w ~= part and w:GetRenderOpacity() < .05 and not present("GemGrid") then return false end
@@ -499,50 +489,27 @@ local function gemImage(canvas, icon, color, cx, cy, size)
   end
   return first
 end
--- a frame like the game's buttons have: a bronze line, and a small square in two of its corners
-local function corners(canvas, w, h)
-  local a = at(canvas, box(canvas, CLEAR, BRASS, 1, 0), 0, 0, 5, 5)
-  local b = at(canvas, box(canvas, CLEAR, BRASS, 1, 0), w - 5, h - 5, 5, 5)
-  return a, b
-end
-local function wordButton(canvas, x, y, w, h, label, run, size)
-  local b = rawButton(canvas, TILE, BRASS, GLOW)
+-- a canvas that fills a button
+local function frame(b)
   local c = construct("CanvasPanel", b)
   c:SetVisibility(NO_CLICKS)
   fillWith(b, c)
+  return c
+end
+-- a frame like the game's buttons have: a bronze line, and a small square in two of its corners
+local function corners(canvas, w, h)
+  at(canvas, box(canvas, CLEAR, BRASS, 1, 0), 0, 0, 5, 5)
+  at(canvas, box(canvas, CLEAR, BRASS, 1, 0), w - 5, h - 5, 5, 5)
+end
+local function wordButton(canvas, x, y, w, h, label, run, size)
+  local b = rawButton(canvas, TILE, BRASS, GLOW)
+  local c = frame(b)
   corners(c, w, h)
   size = size or 11
   local t = text(c, size, WHITE, label)
   t:SetJustification(1); t:SetTextOverflowPolicy(1); t:SetClipping(1)
   at(c, t, 4, (h - size * 1.95) / 2, w - 8, size * 1.95)
   return register({ w = b, text = t, run = run, slot = at(canvas, b, x, y, w, h) })
-end
--- text that can be clicked, without a frame: tabs, and the heads of lists with a small triangle
-local function textButton(canvas, x, y, w, h, label, run, size, triangle)
-  local b = rawButton(canvas, CLEAR, nil, rgba(.09, .08, .068, .6))
-  local c = construct("CanvasPanel", b)
-  c:SetVisibility(NO_CLICKS)
-  fillWith(b, c)
-  size = size or 10
-  local t = text(c, size, WHITE, label)
-  t:SetTextOverflowPolicy(1); t:SetClipping(1)
-  local r = { w = b, text = t, run = run }
-  r.textSlot = at(c, t, 5, (h - size * 1.95) / 2, w - (triangle and 24 or 10), size * 1.95)
-  if triangle then local _, slot = plain(c, "ui-down", w - 17, h / 2 - 6, 12, 12, WHITE); r.triangle = slot end
-  r.slot = at(canvas, b, x, y, w, h)
-  r.h, r.size_ = h, size
-  return register(r)
-end
-local function resize(b, x, y, w)
-  b.slot:SetPosition({ X = x, Y = y }); b.slot:SetSize({ X = w, Y = b.h })
-  b.textSlot:SetSize({ X = w - (b.triangle and 24 or 10), Y = b.size_ * 1.95 })
-  if b.triangle then b.triangle:SetPosition({ X = w - 17, Y = b.h / 2 - 6 }) end
-end
-local function caption(canvas, s, x, y, w, size, color)
-  local t = text(canvas, size, color, s)
-  t:SetJustification(1)
-  t:SetTextOverflowPolicy(1); t:SetClipping(1) -- too long: "..."
-  return t, at(canvas, t, x, y, w, size * 2)
 end
 
 local act = {}
@@ -664,12 +631,6 @@ local function draw()
 end
 
 local MUTED = rgba(.45, .37, .27)
-local function frame(b)
-  local c = construct("CanvasPanel", b)
-  c:SetVisibility(NO_CLICKS)
-  fillWith(b, c)
-  return c
-end
 local function swatchRows(page, x0, y0, w, step, bw, bh)
   local per, rows = math.floor((w + step - bw) / step), 0
   for i, m in ipairs(minerals) do
@@ -709,7 +670,7 @@ local function sizeButton(page, n, x, y, w, h)
 end
 
 -- in GemGrid's panel, which gives the room, the frame and the title
-local function buildDocked(page, w, h)
+local function buildDocked(page, w)
   local x, y = 2, 2
   at(page, text(page, 11, WHITE, "Colour"), x, y, 90, 22)
   local step = w < 420 and 28 or 32
@@ -787,7 +748,7 @@ local function open(bench, where)
   local slot = s.canvas:AddChildToCanvas(panel)
   slot:SetAutoSize(true); slot:SetPosition({ X = x * s.k, Y = y * s.k })
   if math.abs(s.k - 1) > .02 then panel:SetRenderTransformPivot({ X = 0, Y = 0 }); panel:SetRenderScale({ X = s.k, Y = s.k }) end
-  if where then buildDocked(page, w, h) else buildOwn(page, w, h) end
+  if where then buildDocked(page, w) else buildOwn(page, w, h) end
 end
 
 local function describe()
