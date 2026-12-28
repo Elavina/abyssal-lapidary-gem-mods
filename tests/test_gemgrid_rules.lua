@@ -52,6 +52,21 @@ pc.dead = false
 run(1000)
 assert(icon('cut-Mosaic.png') and icon('cut-Kite.png'))
 
+---- test: a cut is drawn again when the game was closed in the middle of it
+local files = { 'cut-Mosaic.png', 'cut-Mosaic-lines.png', 'cut-Mosaic-side.png', 'cut-Mosaic-side-lines.png', 'cut-Mosaic.txt' }
+local function there()
+  local n = 0
+  for _, file in ipairs(files) do if icon(file) then n = n + 1 end end
+  return n
+end
+slow_clock(.003)
+game_cuts('Mosaic')
+for _ = 1, 1000 do if there() > 0 then break end run(1) end
+assert(there() == 1, there() .. ' files')
+dofile(MODS .. 'GemGrid/Scripts/main.lua') -- the next start; the copy from before does nothing any more
+run(1000)
+assert(there() == #files, there() .. ' files')
+
 ---- test: a picture by an older version is drawn again, one by this version is not
 pc.Pawn = null
 icon('cut-Bow2dTie.txt', '1.4\nBow-Tie\n'); icon('cut-Bow2dTie.png', 'old')

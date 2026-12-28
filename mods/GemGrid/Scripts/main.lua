@@ -92,7 +92,7 @@ local function pictureOf(cut)
   local name = fileOf(cut)
   if lengths[name] == nil then lengths[name] = readNote(name) end
   if lengths[name] then return name, lengths[name] end
-  return NEUTRAL, 1.8 -- as long as most
+  return NEUTRAL, 2 -- half of the game's cuts are longer
 end
 
 local minerals, known = {}, {} -- by mineral row name; by gem id
@@ -926,8 +926,8 @@ local function startDrawing(now)
 end
 -- A job has only numbers in it and nothing of the game, so it goes on after a new level is loaded.
 local function draw(now)
-  if not job then startDrawing(now) end
   local stop = os.clock() + .004
+  if not job then startDrawing(now) end
   while job and os.clock() < stop do
     local ok, long = coroutine.resume(job.run)
     if not ok then log("no picture of the cut " .. job.cut .. ": " .. tostring(long)); job = nil

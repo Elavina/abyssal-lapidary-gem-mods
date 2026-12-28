@@ -31,3 +31,8 @@ Most needed first: all times and delays; the preview shift (620, 372) and the pa
 - `files_of` in `tools/build.py` should refuse a `Scripts/game.lua` or `panel.lua` of a mod's own, and the build should fail when a shared file is missing.
 - `run_tests.py` could print the mod's own ERROR line when a test fails.
 - CONTRIBUTING.md: "Trying a change" should mention `enabled.txt`, and the rules against crashes should say never to read a TArray past its length, as UE4SS then makes the game's array longer.
+- Drawing pauses after a number of facets, whatever their size: cuts with few large ones (PointCut, French, TableCut) take 5 to 7 ms in one step.
+- The game's preview may blink when the tile under the mouse is swapped for one with its picture.
+- No test covers the sizes on the tiles (`DENSITY`, the length of the plain disc and of each cut), nor the mark of the selected gem after its tile was swapped.
+- Weight per volume differs between cuts, so a few are not shown quite as large as the real gem: hexagon -19 %, Peruzzi +13 %, others within 11 %.
+- Still to be tried in the game: Steam's "verify files" with the drawn pictures in the folder.

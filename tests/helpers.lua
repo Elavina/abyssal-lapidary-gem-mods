@@ -108,10 +108,10 @@ function icon(file, new)
   f:close()
   return data
 end
--- time also passes within a frame, so that a picture takes several of them
-function slow_clock()
+-- time also passes within a frame, so that a picture takes several of them; with a step of .003 only one piece of work fits into each
+function slow_clock(step)
   local clock, more = os.clock, 0
-  os.clock = function() more = more + .001; return clock() + more end
+  os.clock = function() more = more + (step or .001); return clock() + more end
 end
 -- the player sits down at the bench, with nothing in hand and nothing in the piece
 function at_the_bench()
