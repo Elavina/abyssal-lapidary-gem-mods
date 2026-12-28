@@ -739,8 +739,11 @@ local function open(bench, where)
   fillWith(panel, back)
   -- Around everything on the panel: set to Always, it keeps the mouse wheel from the bench even with nothing to scroll
   local wheel = construct("ScrollBox", back)
-  try("mouse wheel", function() wheel:SetConsumeMouseWheel(1) end)
-  try("mouse wheel", function() wheel:SetClipping(0) end) -- the diamond stands out above the edge
+  try("mouse wheel", function()
+    wheel.WidgetStyle.VerticalScrolledContentPadding = pad(0) -- by default 1 at the bottom: enough to make the panel scroll
+    wheel:SetClipping(0) -- the diamond stands out above the edge
+    wheel:SetConsumeMouseWheel(1)
+  end)
   fillWith(back, wheel)
   local page = construct("CanvasPanel", wheel)
   wheel:AddChild(page)
