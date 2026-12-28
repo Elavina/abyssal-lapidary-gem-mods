@@ -71,15 +71,16 @@ If a run fails, choose "Re-run failed jobs" once the cause is fixed. If somethin
 
 SteamCMD logs in with a saved session and not with a password. The session has to come from the account that owns the Workshop items. Anyone who has it can use that account, so it goes straight into GitHub, never into a chat or into this folder.
 
-Make it in WSL, as the workflow runs on Linux. `gh.exe` is the `gh` that is installed in Windows; on a real Linux, write `gh`. First log in, with your account name for `ACCOUNT`:
+Make it in WSL, as the workflow runs on Linux. `gh.exe` is the `gh` that is installed in Windows; on a real Linux, write `gh`. First log in. `ACCOUNT` is the name you sign in to Steam with, not the one that others see. Enter the lines one at a time, or the password prompt takes the next line for the password:
 
 ```
 sudo apt-get update && sudo apt-get install lib32gcc-s1 curl
+ACCOUNT=your_account_name
 STEAM=$(mktemp -d)
 curl -fsSL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar -xz -C "$STEAM"
 
-HOME=$STEAM "$STEAM/steamcmd.sh" +login ACCOUNT +quit    # asks for the password and Steam Guard
-HOME=$STEAM "$STEAM/steamcmd.sh" +login ACCOUNT +quit    # must say "Logging in using cached credentials" and ask nothing
+HOME=$STEAM "$STEAM/steamcmd.sh" +login "$ACCOUNT" +quit    # asks for the password and Steam Guard
+HOME=$STEAM "$STEAM/steamcmd.sh" +login "$ACCOUNT" +quit    # must say "Logging in using cached credentials" and ask nothing
 ```
 
 Only when the second login worked, store the session, in the same terminal. The folder is deleted once GitHub has it:
@@ -87,8 +88,8 @@ Only when the second login worked, store the session, in the same terminal. The 
 ```
 REPO=Elavina/abyssal-lapidary-gem-mods
 CONFIG=$STEAM/Steam/config/config.vdf
-[ -s "$CONFIG" ] &&
-gh.exe secret set STEAM_USERNAME --env steam -R $REPO --body ACCOUNT &&
+grep -q ConnectCache "$CONFIG" &&    # the saved login; SteamCMD writes this file without one too
+gh.exe secret set STEAM_USERNAME --env steam -R $REPO --body "$ACCOUNT" &&
 base64 -w0 "$CONFIG" | gh.exe secret set STEAM_CONFIG_VDF --env steam -R $REPO &&
 rm -rf "$STEAM"
 ```

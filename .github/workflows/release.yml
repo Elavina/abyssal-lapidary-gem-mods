@@ -106,6 +106,10 @@ jobs:
           mkdir -p "$HOME/Steam/config"
           base64 -d <<< "$STEAM_CONFIG_VDF" > "$HOME/Steam/config/config.vdf"
           unset STEAM_CONFIG_VDF
+          if ! grep -q ConnectCache "$HOME/Steam/config/config.vdf"; then
+            echo "::error::STEAM_CONFIG_VDF has no saved login in it: $renew"
+            exit 1
+          fi
 
           # SteamCMD's exit code does not tell whether the upload worked, only its output does.
           timeout -k 10 10m "$HOME/steamcmd.sh" +@NoPromptForPassword 1 +login "$STEAM_USERNAME" \
