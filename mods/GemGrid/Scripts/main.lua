@@ -191,7 +191,10 @@ local function describe(lib, pc, item, id, shapes)
   if paste then mineral, written = stone.name, full:match("·%s*(.+)$") or full end
   written = withoutCut(written)
   local cut = try("cut of a gem", cutOf, shapes, item)
-  if cut then keys[written] = (keys[written] == nil or keys[written] == cut) and cut end
+  if cut and written ~= "" then
+    keys[written] = (keys[written] == nil or keys[written] == cut) and cut
+    titles[cut] = titles[cut] or written
+  end
   local fam, hue = family(stone.color)
   if fam == "Red" and hue < 180 then hue = hue + 360 end
   return { id = id, full = full, mineral = mineral, cut = cut, written = not cut and (written ~= "" and written or "Other") or nil, paste = paste, q = paste and 0 or q, weight = tonumber(d.NetWeight) or 0, price = tonumber(item[PRICE]) or 0, color = stone.color, family = fam, hue = hue }
@@ -1098,6 +1101,7 @@ local function learn(bench)
   end
   -- a gem without a shape goes with those that have one and are written the same
   for _, g in pairs(known) do if g.written then g.cut = keys[g.written] or g.written end end
+  if not titles[cutFilter] then cutFilter = keys[cutFilter] or cutFilter end
   S.dirty = true
 end
 

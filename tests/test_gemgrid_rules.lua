@@ -236,3 +236,22 @@ press(label('All cuts')); run(5)
 local n = 0
 for _, t in ipairs(tiles()) do if name(t):find('^Round Brilliant') then n = n + 1 end end
 assert(n == 1, n .. ' cuts called Round Brilliant')
+
+---- test: the filter stays on a cut whose shape arrives later
+at_the_bench()
+expect_log('no picture of the cut Fancy Bow%-Tie')
+add_gem('Perfect Musgravite Fancy Bow-Tie Cut', 901)
+run(60)
+press(label('All cuts')); run(5)
+press(tile('Bow-Tie').w); run(5)
+assert(#tiles() == 1)
+add_gem('Perfect Musgravite Fancy Bow-Tie Cut', 902, true)
+run(200)
+assert(#tiles() == 2, #tiles() .. ' gems')
+
+---- test: a cut without a name of its own is called what its gems say
+for _, g in ipairs(GEMS) do if g.full:find('Oval Rose Cut') then mesh_of(g).DA_Item.Name = str('') end end
+at_the_bench()
+run(60)
+press(label('All cuts')); run(5)
+assert(tile('Oval Rose'))
