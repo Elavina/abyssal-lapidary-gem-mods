@@ -2,7 +2,7 @@
   "id": "MeleeStones",
   "title": "MeleeStones",
   "title_en": "MeleeStones",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "author": "Elavina",
   "description": "Small free paste stones for pave work at the Jewellery Bench",
   "settings": ["settings.txt", "lent.txt"]

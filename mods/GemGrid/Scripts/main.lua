@@ -1,4 +1,4 @@
--- GemGrid 1.0.5 by Elavina, for Abyssal Lapidary 1.0.7, UE4SS 4.0.0
+-- GemGrid 1.0.6 by Elavina, for Abyssal Lapidary 1.0.8, UE4SS 4.0.0
 -- Jewellery Bench, gem case, inventory and auction: shows the faceted gems as a grid of pictures in their true base colour, instead of the text list.
 --   * The game's own list stays underneath and is one click away ("Game's list").
 --   * Clicking a tile runs the same game function as clicking that gem's row, resting on it shows the game's own preview.
@@ -7,7 +7,7 @@
 --     all cuts, which it draws from the shapes in the game's files.
 --   * If the mod MeleeStones is there, its paste stones get a tab in this panel.
 
-local VERSION = "1.0.5"
+local VERSION = "1.0.6"
 local SMALL = 12 -- grams: "Small only" shows gems lighter than this
 local HEIGHT = 590
 -- where the panel is on a 1920 x 1080 page, how many columns fit there, and where the button is that brings it back
