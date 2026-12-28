@@ -74,7 +74,7 @@ SteamCMD logs in with a saved session and not with a password. The session has t
 Make it in WSL, as the workflow runs on Linux. `gh.exe` is the `gh` that is installed in Windows; on a real Linux, write `gh`. First log in, with your account name for `ACCOUNT`:
 
 ```
-sudo apt-get install lib32gcc-s1 curl
+sudo apt-get update && sudo apt-get install lib32gcc-s1 curl
 STEAM=$(mktemp -d)
 curl -fsSL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar -xz -C "$STEAM"
 
@@ -86,8 +86,10 @@ Only when the second login worked, store the session, in the same terminal. The 
 
 ```
 REPO=Elavina/abyssal-lapidary-gem-mods
+CONFIG=$STEAM/Steam/config/config.vdf
+[ -s "$CONFIG" ] &&
 gh.exe secret set STEAM_USERNAME --env steam -R $REPO --body ACCOUNT &&
-base64 -w0 "$STEAM/Steam/config/config.vdf" | gh.exe secret set STEAM_CONFIG_VDF --env steam -R $REPO &&
+base64 -w0 "$CONFIG" | gh.exe secret set STEAM_CONFIG_VDF --env steam -R $REPO &&
 rm -rf "$STEAM"
 ```
 

@@ -38,3 +38,6 @@ Worth one experiment first: each cut's asset has a `FacetReferenceMesh`. If its 
 - The guard on `cutFilter` in `learn` has no test: a filter on "Emerald III" (the game's own name: `Emerald`) has to stay when another cut that is written "Emerald" arrives.
 - A gem without a shape joins the wrong cut when what is written in its name is the game's own name of another cut.
 - Releasing: a backslash in a change note, such as in `D:\游戏`, may be read as an escape in the `.vdf` file. And when SteamCMD cannot load that file, `release.yml` says that the login failed.
+- `files_of` in `tools/build.py` should refuse a `Scripts/game.lua` or `panel.lua` of a mod's own, and the build should fail when a shared file is missing.
+- `run_tests.py` could print the mod's own ERROR line when a test fails.
+- CONTRIBUTING.md: "Trying a change" should mention `enabled.txt`, and the rules against crashes should say never to read a TArray past its length, as UE4SS then makes the game's array longer.

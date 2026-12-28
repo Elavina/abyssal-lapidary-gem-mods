@@ -1,4 +1,4 @@
--- MeleeStones 1.0.2 by Elavina, for Abyssal Lapidary 1.0.7, UE4SS 4.0.0
+-- MeleeStones 1.0.3 by Elavina, for Abyssal Lapidary 1.0.7, UE4SS 4.0.0
 -- Jewellery Bench: small paste stones for pave work, free of charge.
 --   * They are the game's own paste (imitation) stones, the kind it makes when a design needs gems you do not have. This mod asks the
 --     game to make one, in a cut that you own a gem of, no heavier than MAX_GRAMS.
@@ -11,7 +11,7 @@
 --   * If the mod GemGrid is there, the stones are a tab in its panel. Otherwise they have a small window of their own.
 --   * No hooks and no keys.
 
-local VERSION = "1.0.2"
+local VERSION = "1.0.3"
 local MAX_GRAMS = 2 -- the hard limit, whatever SIZES says
 local PICKUP_TIME, HAND_PATIENCE = .8, .5 -- seconds: for a stone to show up in hand, and for the hand to be empty before it counts as put down
 local REPEAT_DELAY, REPEAT_PATIENCE = .12, 1.5 -- seconds: from placing a stone to the next, and how long to wait for the hand to be free
