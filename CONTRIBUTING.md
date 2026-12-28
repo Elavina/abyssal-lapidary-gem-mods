@@ -4,14 +4,23 @@
 
 | Folder | What it holds |
 |---|---|
-| `mods/` | The mods exactly as they are installed. Edit these. |
+| `mods/` | What each mod has of its own |
+| `shared/` | Code that goes into the `Scripts` folder of every mod |
 | `tests/` | A stand-in for the game, and tests that run the mods in it |
 | `workshop/` | Text and picture of each Workshop page |
-| `tools/build.py` | Packs the mods for release |
+| `tools/build.py` | Puts the mods together, and packs them for release |
 | `.github/workflows/release.yml` | Publishes a mod when its version is raised |
 
-`mods/GemGrid/Scripts/main.lua` is the grid, `drawer.lua` draws pictures of cuts it has not seen before.
-`mods/MeleeStones/Scripts/main.lua` is the paste stones. The two talk only through UE4SS shared variables (`GemGrid.*`, `MeleeStones.*`), so that each works without the other.
+An installed mod has these in its `Scripts` folder:
+
+| File | What it holds |
+|---|---|
+| `main.lua` | The feature itself, its start and its loop |
+| `game.lua` | Names and lookups in the game, safe calls, the log, shared variables. From `shared/` |
+| `panel.lua` | The widgets. From `shared/` |
+| `drawer.lua` | GemGrid only: draws pictures of cuts it has not seen before |
+
+Each mod is installed without the other, so `tools/build.py` gives both a copy of the shared files. A change in `shared/` changes both mods: try both. `main.lua` loads them with `dofile` and passes in what is its own, such as its name. The two mods talk only through UE4SS shared variables (`GemGrid.*`, `MeleeStones.*`), so that each works without the other.
 
 ## Trying a change
 
@@ -24,7 +33,7 @@ python tests/run_tests.py
 
 CI runs on Linux, but the players are on Windows. When a mod handles files, open pictures in binary mode (`"wb"`), close a file before deleting it, and expect folders such as `D:\游戏`.
 
-The tests do not need the game, but they only know what the stand-in knows. Please also try your change in the game: copy the mod's folder into `GCMC/Binaries/Win64/ue4ss/Mods`, restart, and look for `[GemGrid]` or `[MeleeStones]` in `ue4ss/UE4SS.log`.
+The tests do not need the game, but they only know what the stand-in knows. Please also try your change in the game: run `python tools/build.py`, copy the folder `dist/workshop/GemGrid/content/ue4ss/Mods/GemGrid` (or the same with `MeleeStones`) into `GCMC/Binaries/Win64/ue4ss/Mods`, restart, and look for `[GemGrid]` or `[MeleeStones]` in `ue4ss/UE4SS.log`.
 
 ## Rules that keep the game from crashing
 

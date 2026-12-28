@@ -6,11 +6,8 @@
 --   * It never writes to the save, adds no items, hooks nothing and uses no keys. In its own folder it writes settings.txt, and pictures of cuts it
 --     has not seen before, drawn from the shape of your gem.
 --   * If the mod MeleeStones is there, its paste stones get a tab in this panel.
--- Panel helpers (construct, paint, layer, click flags) are adapted from FacetPlanner, abyssal-lapidary-mods,
--- MIT License, Copyright (c) 2026 abyssal-lapidary-mods contributors. See LICENSE.txt.
 
 local VERSION = "1.0.3"
-local TAG = "[GemGrid] "
 local SMALL = 12 -- grams: "Small only" shows gems lighter than this
 local HEIGHT = 590
 -- where the panel is on a 1920 x 1080 page, how many columns fit there, and where the button is that brings it back
@@ -18,19 +15,11 @@ local PLACES = {
   bench = { x = 40, y = 372, min = 4, max = 18, open = "open", cols = "cols", button = { 436, 382, 96, 30 } },
   inventory = { x = 126, y = 338, min = 4, max = 6, open = "invopen", cols = "invcols", button = { 646, 366, 84, 28 } } }
 local SHAPE_PATIENCE = 120 -- frames: how long to wait for the shapes of the gems, before showing them without
-local GEMS = 3 -- the game's number for faceted gems on the inventory page
 local TILE_W, TILE_H, GAP = 92, 100, 5
 local HOLD_COLS = 5 -- while carrying a gem: as wide as the game's own list
 local HOLD_ALPHA = 0.25 -- and this visible: 1 solid, 0 invisible
 local HEAD, FOOT = 108, 26 -- room for the controls above and the description below the tiles
 
-local ITEM_ID = "GUID_44_CF0465C64EEA089B43C7A499DA43F817"
-local PRICE = "Price_41_F5E48C544D681677211CA3975B2E0158"
-local DETAILS = "Details_16_08FF735E42DE547762A391ADC75E158A"
-local LIB = "/Game/AGCMC/Misc/FunctionLibraryGCMC.Default__FunctionLibraryGCMC_C"
-local FRAME = "/Game/AGCMC/UIMisc/WBPs/WBP_GCMCBorder.WBP_GCMCBorder_C"
-local FONTS = "/Game/AGCMC/UIMisc/Fonts/SourceHanSerifSC-"
-local BENCH = "BP_AdornmentWorkbench_C" -- what the player controls at the Jewellery Bench
 local FOLDER = (debug.getinfo(1, "S").source:gsub("^@", "")):match("^(.*)[\\/][Ss]cripts[\\/]") or "ue4ss/Mods/GemGrid"
 local PICTURES = FOLDER .. "/icons/" -- for the engine, which takes this path as it is
 -- UE4SS gives the path in UTF-8, but Lua opens files in the letters of the player's Windows: with Steam in a folder such as D:\游戏 it
@@ -40,20 +29,9 @@ do
   if here then here:close() else FOLDER = FOLDER:match("^.*[\\/][Ww]in64[\\/](.*)$") or FOLDER end
 end
 
----------------------------------------------------------------- basics
-
-local reported = {}
-local function log(s) print(TAG .. tostring(s) .. "\n") end
-local function once(s) s = tostring(s); if not reported[s] then reported[s] = true; log(s) end end
--- Calling a method on an object that the game has destroyed crashes the game, and pcall does not help. So this comes before every call.
-local function alive(o) return type(o) == "userdata" and o:IsValid() end
-local function find(path) local o = StaticFindObject(path); if alive(o) then return o end error("not loaded: " .. path, 0) end
-local function try(what, fn, ...)
-  local ok, v = pcall(fn, ...)
-  if ok then return v end
-  once(what .. ": " .. tostring(v))
-end
-local function className(o) return o:GetClass():GetFName():ToString() end
+local game = dofile(FOLDER .. "/Scripts/game.lua")("GemGrid")
+local log, once, alive, find, try, gemId = game.log, game.once, game.alive, game.find, game.try, game.gemId
+local ITEM_ID, DETAILS, PRICE = game.ITEM_ID, game.DETAILS, game.PRICE
 
 ---------------------------------------------------------------- settings (kept in this mod's folder)
 
@@ -90,28 +68,6 @@ local FAMILIES = { -- order on the screen, and the colour of the button (linear)
 local familyRank = {}
 for i, f in ipairs(FAMILIES) do familyRank[f[1]] = i end
 
-local function srgb(c) c = math.max(0, math.min(1, c)); return c <= 0.0031308 and c * 12.92 or 1.055 * c ^ (1 / 2.4) - 0.055 end
-local function family(c)
-  local r, g, b = srgb(c[1]), srgb(c[2]), srgb(c[3])
-  local hi, lo = math.max(r, g, b), math.min(r, g, b)
-  local d, h = hi - lo, 0
-  local s = hi > 0 and d / hi or 0
-  if d > 0 then
-    if hi == r then h = (g - b) / d % 6 elseif hi == g then h = (b - r) / d + 2 else h = (r - g) / d + 4 end
-    h = h * 60
-  end
-  if s < 0.13 then return "White", h end
-  if h >= 15 and h < 50 and s < 0.35 then return "Brown", h end
-  if h >= 345 or h < 10 then return s >= 0.5 and "Red" or "Pink", h end
-  if h < 38 then return "Orange", h end
-  if h < 66 then return "Yellow", h end
-  if h < 158 then return "Green", h end
-  if h < 190 then return "Teal", h end
-  if h < 245 then return c[2] > 0.35 and "Light blue" or "Blue", h end
-  if h < 312 then return "Purple", h end
-  return "Pink", h
-end
-
 -- Pictures of cuts, drawn from the game's own gem shapes: file, and the longer side of such a gem of one gram, in the game's units, so
 -- that tiles show how big gems really are next to each other. Any other cut is drawn from the player's own gem when it first turns up.
 local CUTS = { ["RoundBrilliant"] = { "round", 1.12 }, ["DoubleCrown_RoundBrilliant"] = { "round2", 1.18 }, ["Portuguese2Bands"] = { "doublering", 1.21 }, ["Rose_Round_Pavilion"] = { "roundrose", 1.30 },
@@ -144,9 +100,6 @@ local function pictureOf(cut)
   CUTS[cut] = { name, long }
   return name, long
 end
-
-local function guidText(g) return string.format("%08X%08X%08X%08X", g.A & 0xffffffff, g.B & 0xffffffff, g.C & 0xffffffff, g.D & 0xffffffff) end
-local function gemId(item) return guidText(item[ITEM_ID]) end
 
 local minerals, known = {}, {} -- by mineral row name; by gem id
 local function mineralOf(lib, pc, row)
@@ -195,134 +148,15 @@ local function describe(lib, pc, item, id, shapes)
     keys[written] = (keys[written] == nil or keys[written] == cut) and cut
     titles[cut] = titles[cut] or written
   end
-  local fam, hue = family(stone.color)
+  local fam, hue = game.family(stone.color)
   if fam == "Red" and hue < 180 then hue = hue + 360 end
   return { id = id, full = full, mineral = mineral, cut = cut, written = not cut and (written ~= "" and written or "Other") or nil, paste = paste, q = paste and 0 or q, weight = tonumber(d.NetWeight) or 0, price = tonumber(item[PRICE]) or 0, color = stone.color, family = fam, hue = hue }
 end
 
 ---------------------------------------------------------------- widgets
 
-local function rgba(r, g, b, a) return { R = r, G = g, B = b, A = a or 1 } end
-local WHITE, GOLD, GREY = rgba(.76, .62, .44), rgba(1, .86, .62), rgba(.27, .23, .18) -- the game's cream, its brighter and its dimmed text
-local DARK, BRASS, CLEAR, TILE, GLOW = rgba(.002, .0015, .001, .93), rgba(.27, .165, .092), rgba(0, 0, 0, 0), rgba(.006, .005, .004, .9), rgba(.09, .08, .068, .9)
-local VISIBLE, COLLAPSED, NO_CLICKS, NO_CLICKS_SELF = 0, 1, 3, 4 -- ESlateVisibility
-local FILL = 0 -- EHorizontalAlignment, EVerticalAlignment
+local S -- everything about the open panel
 
-local function construct(class, outer)
-  local o = StaticConstructObject(find("/Script/UMG." .. class), outer)
-  if not alive(o) then error("could not create " .. class, 0) end
-  return o
-end
-local function pad(n) return { Left = n, Top = n, Right = n, Bottom = n } end
-local function paint(brush, fill, line, width, radius)
-  local r, o = radius or 0, brush.OutlineSettings
-  brush.DrawAs = 4 -- rounded box
-  brush.TintColor = { SpecifiedColor = fill, ColorUseRule = 0 }
-  o.RoundingType = 0
-  o.CornerRadii = { X = r, Y = r, Z = r, W = r }
-  o.Color = { SpecifiedColor = line or fill, ColorUseRule = 0 }
-  o.Width = line and width or 0
-end
-local function box(outer, fill, line, width, radius)
-  local b = construct("Border", outer)
-  paint(b.Background, fill, line, width, radius)
-  b:SetPadding(pad(0)); b:SetVisibility(NO_CLICKS)
-  return b
-end
-local function rawButton(outer, normal, line, hover)
-  local b = construct("Button", outer)
-  local s = b.WidgetStyle
-  paint(s.Normal, normal, line, 1, 0)
-  paint(s.Hovered, hover or normal, hover and line and WHITE or line, 1, 0)
-  paint(s.Pressed, hover or normal, hover and line and GOLD or line, 1, 0)
-  paint(s.Disabled, CLEAR)
-  s.NormalPadding, s.PressedPadding = pad(0), pad(0)
-  b.IsFocusable = false -- the keyboard stays with the game
-  return b
-end
-local function text(outer, size, color, s)
-  local tb = construct("TextBlock", outer)
-  local weight = size <= 10 and "SemiBold" or "Medium" -- small letters are drawn thinner, which makes them look far apart
-  local name = "SourceHanSerifSC-" .. weight .. "_Font"
-  local font = StaticFindObject(FONTS .. weight .. "_Font." .. name)
-  if alive(font) then tb.Font.FontObject = font; tb.Font.TypefaceFontName = FName("None") end
-  tb.Font.Size = size
-  if size <= 10 then tb.Font.LetterSpacing = -12 end
-  tb:SetColorAndOpacity({ SpecifiedColor = color, ColorUseRule = 0 })
-  tb:SetVisibility(NO_CLICKS)
-  if s then tb:SetText(FText(s)) end
-  return tb
-end
--- the largest size, up to most, at which this fits into so many units
-local ADVANCE = { 253, 335, 417, 598, 573, 948, 792, 218, 385, 385, 482, 593, 332, 359, 332, 380, 578, 468, 579, 578, 577, 579, 579, 571, 579, 582, 332, 332, 593, 593, 593, 455, 946, 735, 692, 697, 781, 660, 640, 750, 860, 417, 418, 752, 635, 990, 807, 777, 660, 777, 736, 584, 680, 809, 725, 1075, 715, 695, 617, 360, 380, 360, 593, 580, 442, 573, 658, 554, 646, 562, 396, 584, 677, 342, 325, 632, 346, 994, 674, 612, 657, 626, 484, 488, 382, 667, 565, 859, 584, 570, 509, 378, 328, 378, 593 }
-local function fitting(s, most, width)
-  local sum = 0
-  for _, c in utf8.codes(s) do sum = sum + (ADVANCE[c - 31] or c < 0x2000 and 560 or c < 0x2E80 and 300 or 1000) - 12 end
-  return math.min(most, math.max(5.5, math.floor(width / (sum / 1000 * 4 / 3) * 10) / 10))
-end
-local function at(canvas, child, x, y, w, h)
-  local slot = canvas:AddChildToCanvas(child)
-  if not alive(slot) then error("could not place a part of the panel", 0) end
-  slot:SetAutoSize(false)
-  slot:SetPosition({ X = x, Y = y }); slot:SetSize({ X = w, Y = h })
-  return slot
-end
-local function fillWith(parent, child)
-  local slot = parent:SetContent(child)
-  if not alive(slot) then error("could not fill a part of the panel", 0) end
-  slot:SetPadding(pad(0)); slot:SetHorizontalAlignment(FILL); slot:SetVerticalAlignment(FILL)
-end
-
--- an empty full screen layer: one of the game's small widgets with its contents swapped for a canvas
--- what other mods can see of this one, and this one of them; "alive" is the time of the last sign of life
-local function tell(name, v) pcall(function() ModRef:SetSharedVariable(name, v) end) end
-local function ask(name) local ok, v = pcall(function() return ModRef:GetSharedVariable(name) end); return ok and v or nil end
-local function present(mod) local t = ask(mod .. ".alive"); return type(t) == "number" and math.abs(os.clock() - t) < 1.5 end
-
-local function layer(pc, order)
-  local host = find("/Script/UMG.Default__WidgetBlueprintLibrary"):Create(pc, find(FRAME), pc)
-  if not alive(host) or not alive(host.WidgetTree) then error("could not create the layer", 0) end
-  local canvas = construct("CanvasPanel", host.WidgetTree)
-  host.WidgetTree.RootWidget = canvas
-  canvas:SetVisibility(NO_CLICKS_SELF); host:SetVisibility(NO_CLICKS_SELF)
-  host:AddToViewport(order)
-  return host, canvas
-end
-
-local function thousands(n)
-  local t = string.format("%d", math.floor(n + .5))
-  while true do local u, k = t:gsub("^(-?%d+)(%d%d%d)", "%1,%2"); t = u; if k == 0 then return t end end
-end
-
----------------------------------------------------------------- the open panel
-
-local S          -- everything about the open panel
-local broken     -- stopped after an error, until the bench is left
-local colourFilter, cutFilter -- only while the game runs
-local choosing = false        -- the page with all cuts is open
-
-local function show(w, on, how) how = on and (how or NO_CLICKS) or COLLAPSED; if S.seen[w] ~= how then S.seen[w] = how; w:SetVisibility(how) end end
-local function say(tb, s) if S.said[tb] ~= s then S.said[tb] = s; tb:SetText(FText(s)) end end
-local function tint(tb, c) if S.tints[tb] ~= c then S.tints[tb] = c; tb:SetColorAndOpacity({ SpecifiedColor = c, ColorUseRule = 0 }) end end
-
--- Every button throws a small empty widget of its own out of one box when it is clicked. One look at that box each frame is enough
--- for all buttons, and no short click is missed.
-local function listen(b)
-  local flag = construct("SizeBox", S.flags)
-  b.w.OnClicked:Add(flag, "RemoveFromParent")
-  S.flags:AddChildToVerticalBox(flag)
-  b.flag = flag:GetAddress()
-end
-local function register(b) S.buttons[#S.buttons + 1] = b; listen(b); return b end
-local function clicks()
-  local hit, there, n = {}, {}, S.flags:GetChildrenCount()
-  if n == #S.buttons then return hit end
-  for i = 0, n - 1 do there[S.flags:GetChildAt(i):GetAddress()] = true end
-  for _, b in ipairs(S.buttons) do if not there[b.flag] then hit[#hit + 1] = b; listen(b) end end
-  return hit
-end
-
--- Pictures of this mod, loaded when first needed. An invisible Image on the panel keeps each one from being thrown away.
 local DEFAULT_PICTURE = "round"
 -- "pear-side-lines" > "pear", "-side-lines"
 local function splitPicture(name)
@@ -331,66 +165,41 @@ local function splitPicture(name)
   end
   return name, ""
 end
-local function picture(name)
-  local t = S.pictures[name]
-  if alive(t) then return t end
-  t = find("/Script/Engine.Default__KismetRenderingLibrary"):ImportFileAsTexture2D(S.pc, PICTURES .. name .. ".png")
-  if not alive(t) then
-    local cut, part = splitPicture(name)
-    if cut == DEFAULT_PICTURE or cut:find("^ui%-") then error("picture cannot be read: " .. name, 0) end
-    once("picture cannot be read: " .. name .. ". A round one is shown instead.")
-    os.remove(FOLDER .. "/icons/" .. cut .. ".txt") -- one that this mod drew itself is drawn anew next time; the others have no such file
-    t = picture(DEFAULT_PICTURE .. part)
-    S.pictures[name] = t
-    return t
-  end
-  local keep = construct("Image", S.flags)
-  keep:SetBrushFromTexture(t, false)
-  at(S.stock, keep, 0, 0, 1, 1)
-  S.pictures[name] = t
-  return t
+local function roundInstead(name)
+  local cut, part = splitPicture(name)
+  if cut == DEFAULT_PICTURE or cut:find("^ui%-") then return end
+  once("picture cannot be read: " .. name .. ". A round one is shown instead.")
+  os.remove(FOLDER .. "/icons/" .. cut .. ".txt") -- one that this mod drew itself is drawn anew next time; the others have no such file
+  return DEFAULT_PICTURE .. part
 end
-local function plain(canvas, file, x, y, w, h, color)
-  local i = construct("Image", canvas)
-  i:SetBrushFromTexture(picture(file), false)
-  i:SetColorAndOpacity(color)
-  i:SetVisibility(NO_CLICKS)
-  return i, at(canvas, i, x, y, w, h)
+local ui = dofile(FOLDER .. "/Scripts/panel.lua")(game, PICTURES, function() return S end, roundInstead)
+local rgba, at, box, text, plain, show, say, tint = ui.rgba, ui.at, ui.box, ui.text, ui.plain, ui.show, ui.say, ui.tint
+local WHITE, GOLD, BRASS, CLEAR = ui.WHITE, ui.GOLD, ui.BRASS, ui.CLEAR
+local GREY = rgba(.27, .23, .18) -- the game's dimmed text
+local VISIBLE = 0 -- ESlateVisibility
+
+-- the largest size, up to most, at which this fits into so many units
+local ADVANCE = { 253, 335, 417, 598, 573, 948, 792, 218, 385, 385, 482, 593, 332, 359, 332, 380, 578, 468, 579, 578, 577, 579, 579, 571, 579, 582, 332, 332, 593, 593, 593, 455, 946, 735, 692, 697, 781, 660, 640, 750, 860, 417, 418, 752, 635, 990, 807, 777, 660, 777, 736, 584, 680, 809, 725, 1075, 715, 695, 617, 360, 380, 360, 593, 580, 442, 573, 658, 554, 646, 562, 396, 584, 677, 342, 325, 632, 346, 994, 674, 612, 657, 626, 484, 488, 382, 667, 565, 859, 584, 570, 509, 378, 328, 378, 593 }
+local function fitting(s, most, width)
+  local sum = 0
+  for _, c in utf8.codes(s) do sum = sum + (ADVANCE[c - 31] or c < 0x2000 and 560 or c < 0x2E80 and 300 or 1000) - 12 end
+  return math.min(most, math.max(5.5, math.floor(width / (sum / 1000 * 4 / 3) * 10) / 10))
 end
-local function gemImage(canvas, icon, color, cx, cy, size)
-  local first
-  for _, part in ipairs({ { icon, rgba(color[1], color[2], color[3]) }, { icon .. "-lines", rgba(1, 1, 1) } }) do
-    local w = plain(canvas, part[1], cx - size / 2, cy - size / 2, size, size, part[2])
-    first = first or w
-  end
-  return first
+local function thousands(n)
+  local t = string.format("%d", math.floor(n + .5))
+  while true do local u, k = t:gsub("^(-?%d+)(%d%d%d)", "%1,%2"); t = u; if k == 0 then return t end end
 end
--- a canvas that fills a button
-local function frame(b)
-  local c = construct("CanvasPanel", b)
-  c:SetVisibility(NO_CLICKS)
-  fillWith(b, c)
-  return c
-end
--- a frame like the game's buttons have: a bronze line, and a small square in two of its corners
-local function corners(canvas, w, h)
-  at(canvas, box(canvas, CLEAR, BRASS, 1, 0), 0, 0, 5, 5)
-  at(canvas, box(canvas, CLEAR, BRASS, 1, 0), w - 5, h - 5, 5, 5)
-end
-local function wordButton(canvas, x, y, w, h, label, run, size)
-  local b = rawButton(canvas, TILE, BRASS, GLOW)
-  local c = frame(b)
-  corners(c, w, h)
-  size = size or 11
-  local t = text(c, size, WHITE, label)
-  t:SetJustification(1); t:SetTextOverflowPolicy(1); t:SetClipping(1)
-  at(c, t, 4, (h - size * 1.95) / 2, w - 8, size * 1.95)
-  return register({ w = b, text = t, run = run, slot = at(canvas, b, x, y, w, h) })
-end
+
+---------------------------------------------------------------- the open panel
+
+local broken     -- stopped after an error, until the bench is left
+local colourFilter, cutFilter -- only while the game runs
+local choosing = false        -- the page with all cuts is open
+
 -- text that can be clicked, without a frame: tabs, and the heads of lists with a small triangle
 local function textButton(canvas, x, y, w, h, label, run, size, triangle)
-  local b = rawButton(canvas, CLEAR, nil, rgba(.09, .08, .068, .6))
-  local c = frame(b)
+  local b = ui.rawButton(canvas, CLEAR, nil, rgba(.09, .08, .068, .6))
+  local c = ui.frame(b)
   size = size or 10
   local t = text(c, size, WHITE, label)
   t:SetTextOverflowPolicy(1); t:SetClipping(1)
@@ -399,7 +208,7 @@ local function textButton(canvas, x, y, w, h, label, run, size, triangle)
   if triangle then local _, slot = plain(c, "ui-down", w - 17, h / 2 - 6, 12, 12, WHITE); r.triangle = slot end
   r.slot = at(canvas, b, x, y, w, h)
   r.h, r.size_ = h, size
-  return register(r)
+  return ui.register(r)
 end
 local function resize(b, x, y, w)
   b.slot:SetPosition({ X = x, Y = y }); b.slot:SetSize({ X = w, Y = b.h })
@@ -417,16 +226,16 @@ local act = {} -- what the buttons do
 
 local function newTile(g)
   local icon, long = pictureOf(g.cut)
-  local b = rawButton(S.inside, TILE, rgba(.05, .035, .022), GLOW)
-  local c = frame(b)
+  local b = ui.rawButton(S.inside, ui.TILE, rgba(.05, .035, .022), ui.GLOW)
+  local c = ui.frame(b)
   local q = gradeColor[g.q]
   if q then
     plain(c, "ui-tint", 1, TILE_H - 46, TILE_W - 2, 45, rgba(q[1], q[2], q[3], .34)) -- the quality, like the rows of the game's list
     at(c, box(c, rgba(q[1], q[2], q[3])), 1, TILE_H - 3, TILE_W - 2, 2)
   end
   local side = long * math.max(g.weight, .1) ^ (1 / 3) -- the gem's longer side; a pear of 118 g has 7.7
-  gemImage(c, icon, g.color, TILE_W / 2, 35, math.min(62, 17 + 45 * (side / 7.75) ^ .75))
-  gemImage(c, icon .. "-side", g.color, TILE_W - 13, 11, 22)
+  ui.gemImage(c, icon, g.color, TILE_W / 2, 35, math.min(62, 17 + 45 * (side / 7.75) ^ .75))
+  ui.gemImage(c, icon .. "-side", g.color, TILE_W - 13, 11, 22)
   local name = g.paste and g.mineral .. " (paste)" or g.mineral
   local small = fitting(name, 9, TILE_W - 5)
   caption(c, name, 0, 65 + (9 - small) * .8, TILE_W, small, WHITE)
@@ -437,9 +246,9 @@ local function newTile(g)
   local word = caption(c, "in use", 2, 26, TILE_W - 4, 10, GOLD)
   local mark = box(c, rgba(1, .9, .75, .07), GOLD, 1, 0)
   at(c, mark, 0, 0, TILE_W, TILE_H)
-  used:SetVisibility(COLLAPSED); word:SetVisibility(COLLAPSED); mark:SetVisibility(COLLAPSED)
-  local tile = register({ w = b, id = g.id, run = act.pick, used = used, word = word, mark = mark })
-  S.seen[used], S.seen[word], S.seen[mark] = COLLAPSED, COLLAPSED, COLLAPSED
+  used:SetVisibility(ui.COLLAPSED); word:SetVisibility(ui.COLLAPSED); mark:SetVisibility(ui.COLLAPSED)
+  local tile = ui.register({ w = b, id = g.id, run = act.pick, used = used, word = word, mark = mark })
+  S.seen[used], S.seen[word], S.seen[mark] = ui.COLLAPSED, ui.COLLAPSED, ui.COLLAPSED
   local p = S.place[g.id]
   tile.slot = at(S.inside, b, p and p[1] or 0, p and p[2] or 0, TILE_W, TILE_H)
   tile.x, tile.y = p and p[1], p and p[2]
@@ -448,15 +257,15 @@ local function newTile(g)
 end
 local function newCut(cut)
   local icon = pictureOf(cut) or "round"
-  local b = rawButton(S.inside, TILE, rgba(.05, .035, .022), GLOW)
-  local c = frame(b)
-  gemImage(c, icon, { .75, .72, .66 }, TILE_W / 2, 30, 44)
-  gemImage(c, icon .. "-side", { .75, .72, .66 }, TILE_W - 13, 11, 22)
+  local b = ui.rawButton(S.inside, ui.TILE, rgba(.05, .035, .022), ui.GLOW)
+  local c = ui.frame(b)
+  ui.gemImage(c, icon, { .75, .72, .66 }, TILE_W / 2, 30, 44)
+  ui.gemImage(c, icon .. "-side", { .75, .72, .66 }, TILE_W - 13, 11, 22)
   local label = text(c, 8, WHITE, titleOf(cut))
   label:SetJustification(1); label:SetAutoWrapText(true)
   at(c, label, 2, 55, TILE_W - 4, 30)
   local count = caption(c, "", 2, 85, TILE_W - 4, 7, rgba(.45, .37, .27))
-  local tile = register({ w = b, cut = cut, run = act.chooseCut, count = count })
+  local tile = ui.register({ w = b, cut = cut, run = act.chooseCut, count = count })
   tile.slot = at(S.inside, b, 0, 0, TILE_W, TILE_H)
   S.cuts[cut] = tile
   return tile
@@ -594,7 +403,7 @@ local function resolve(id)
   local rows, sure, wrong, row = list.EntryWidgetPool.ActiveWidgets, 0, 0, nil
   for i = 1, #rows do
     local r = rows[i]
-    if alive(r) and className(r) == "WBP_JewelryCompitem_C" and r.Index >= 0 and r.Index < #items then
+    if alive(r) and game.className(r) == "WBP_JewelryCompitem_C" and r.Index >= 0 and r.Index < #items then
       if rowId(r) == gemId(items[r.Index + 1]) then sure, row = sure + 1, row or r else wrong = wrong + 1 end
     end
   end
@@ -619,13 +428,7 @@ local function hover(id)
 end
 
 local pc_, nextPc = nil, 0
-local function heldSigns(bench)
-  local signs, pawn, picture = {}, alive(pc_) and pc_.Pawn, bench.SizeBox_CompPhantom
-  local piece = alive(pawn) and pawn.CurrentJewelryCompPhantom
-  signs.piece = alive(piece) and not piece:IsActorBeingDestroyed()
-  signs.picture = alive(picture) and picture:IsVisible() and picture:GetRenderOpacity() > .01
-  return signs
-end
+local function heldSigns(bench) return game.heldSigns(bench, alive(pc_) and pc_.Pawn) end
 
 -- Inventory page: the same call that a click on the gem's row makes. It only selects the gem; selling or registering it is still up to
 -- the game's own button.
@@ -637,7 +440,7 @@ local function pickInventory(id)
     if gemId(items[i]) == id then
       local source = i <= #sources and sources[i] or i - 1
       page:ItemLine_ClickByGuid(items[i][ITEM_ID], source)
-      local now = guidText(page.CurrentItemData[ITEM_ID])
+      local now = game.guidText(page.CurrentItemData[ITEM_ID])
       log("selected " .. known[id].full .. (now == id and "" or ", but the page shows another gem"))
       if now ~= id then S.note = "The game selected another gem. Please check the details, or use the game's list." end
       S.slow = 0
@@ -685,41 +488,22 @@ local function previewWindow(bench)
   local part = render
   for _ = 1, 40 do
     local up = part:GetParent()
-    if not alive(up) or above[up:GetAddress()] or className(up) == "CanvasPanel" then return part end
+    if not alive(up) or above[up:GetAddress()] or game.className(up) == "CanvasPanel" then return part end
     part = up
   end
 end
 local function shift(bench, by)
   try("moving the preview", function()
     local w = previewWindow(bench)
-    if alive(w) then w:SetRenderTranslation({ X = by, Y = 0 }); once("preview window: " .. className(w) .. " " .. w:GetFName():ToString()) end
+    if alive(w) then w:SetRenderTranslation({ X = by, Y = 0 }); once("preview window: " .. game.className(w) .. " " .. w:GetFName():ToString()) end
   end)
 end
 
-local function findBench()
-  if not alive(pc_) then return end
-  local pawn = pc_.Pawn
-  if not alive(pawn) or className(pawn) ~= BENCH then return end
-  local bench = pawn.WBP_JewelryMaking
-  if alive(bench) and bench:IsVisible() then return bench end
-end
+local function findBench() return game.findBench(pc_) end
 
 local veiled = {} -- parts of the game that this mod does not let be drawn
--- is this really on the screen: the part itself and everything it lies in
-local function onScreen(part)
-  local w = part
-  for _ = 1, 40 do
-    if not w:IsVisible() or w ~= part and not veiled[w:GetAddress()] and w:GetRenderOpacity() < .05 then return false end
-    local up = w:GetParent()
-    if not alive(up) then return true end
-    if className(up) == "WidgetSwitcher" then -- only one of its pages is shown
-      local page = up:GetActiveWidget()
-      if not alive(page) or page:GetAddress() ~= w:GetAddress() then return false end
-    end
-    w = up
-  end
-  return true
-end
+local function isVeiled(w) return veiled[w:GetAddress()] end
+local function onScreen(part) return game.onScreen(part, isVeiled) end
 -- The page with the faceted gems of the inventory, the gem case or the auction. All of them are the same page in the same window.
 local function findInventory()
   if not alive(pc_) then return end
@@ -727,7 +511,7 @@ local function findInventory()
     local win = pc_[key]
     if alive(win) and win:IsVisible() and (win:IsInViewport() or pc_.ViewingCharacterWindow) then
       local page = win.Page_Inventory
-      if alive(page) and page.CurrentItemType == GEMS then return page, win end
+      if alive(page) and page.CurrentItemType == game.GEMS then return page, win end
     end
   end
 end
@@ -803,7 +587,7 @@ end
 
 -- a list of choices below its head; built last, so that it lies above everything else
 local function menu(canvas, head, key, order, names, w)
-  local holder = construct("CanvasPanel", canvas)
+  local holder = ui.construct("CanvasPanel", canvas)
   local h = #order * 26 + 8
   at(holder, box(holder, rgba(.004, .003, .002, .98), BRASS, 1, 0), 0, 0, w, h)
   head.list = at(canvas, holder, 0, 0, w, h)
@@ -813,28 +597,17 @@ local function menu(canvas, head, key, order, names, w)
     b.key, b.value = key, v
     head.options[i] = b
   end
-  holder:SetVisibility(COLLAPSED); S.seen[holder] = COLLAPSED
+  holder:SetVisibility(ui.COLLAPSED); S.seen[holder] = ui.COLLAPSED
 end
 
 local function buildPanel(canvas)
-  local back = rawButton(canvas, DARK, nil) -- a button, so that clicks on the panel never reach what is behind it
-  local size = construct("SizeBox", canvas)
+  local back = ui.rawButton(canvas, ui.DARK, nil) -- a button, so that clicks on the panel never reach what is behind it
+  local size = ui.construct("SizeBox", canvas)
   size:SetHeightOverride(HEIGHT)
-  fillWith(size, back)
-  -- Around everything on the panel: set to Always, it keeps the mouse wheel from the bench even with nothing to scroll
-  local wheel = construct("ScrollBox", back)
-  try("mouse wheel", function()
-    wheel.WidgetStyle.VerticalScrolledContentPadding = pad(0) -- by default 1 at the bottom: enough to make the panel scroll
-    wheel:SetClipping(0) -- the diamond stands out above the edge
-    wheel:SetConsumeMouseWheel(1)
-  end)
-  fillWith(back, wheel)
-  local page = construct("CanvasPanel", wheel)
-  wheel:AddChild(page)
+  ui.fillWith(size, back)
+  local page = ui.wheelPage(back)
   S.back, S.panel = back, size
-  local slot = canvas:AddChildToCanvas(size)
-  slot:SetAutoSize(true); slot:SetPosition({ X = S.at.x * S.k, Y = S.at.y * S.k })
-  if math.abs(S.k - 1) > .02 then size:SetRenderTransformPivot({ X = 0, Y = 0 }); size:SetRenderScale({ X = S.k, Y = S.k }) end
+  ui.place(canvas, size, S.at.x, S.at.y, S.k)
   local bronze = rgba(.42, .27, .16)
   local _
   _, S.lineTop = plain(page, "ui-line", 0, 0, 10, 2, bronze)
@@ -848,11 +621,11 @@ local function buildPanel(canvas)
     b.tab, b.under = t[1], plain(page, "ui-line", 10 + (i - 1) * 124, 38, 112, 2, bronze)
     S.tabs[i] = b
   end
-  S.back2 = wordButton(page, 0, 12, 92, 24, "Game's list", function() act.open(false) end, 9)
+  S.back2 = ui.wordButton(page, 0, 12, 92, 24, "Game's list", function() act.open(false) end, 9)
 
   -- everything about the gems
-  local gems = construct("CanvasPanel", page)
-  gems:SetVisibility(NO_CLICKS_SELF)
+  local gems = ui.construct("CanvasPanel", page)
+  gems:SetVisibility(ui.NO_CLICKS_SELF)
   S.gems, S.gemsPage = gems, at(page, gems, 0, 0, 10, HEIGHT)
   local all = textButton(gems, 8, 45, 38, 24, "All", act.colour, 10)
   all.line = plain(gems, "ui-line", 12, 67, 28, 2, GOLD)
@@ -861,9 +634,9 @@ local function buildPanel(canvas)
     local c = rgba(f[2], f[3], f[4])
     local line = box(gems, CLEAR, GOLD, 1, 0)
     local under = at(gems, line, 0, 45, 26, 24)
-    local b = rawButton(gems, c, BRASS, c)
+    local b = ui.rawButton(gems, c, BRASS, c)
     b:SetToolTipText(FText(f[1]))
-    local s = register({ w = b, slot = at(gems, b, 0, 47, 26, 20), run = act.colour, family = f[1], line = line, under = under })
+    local s = ui.register({ w = b, slot = at(gems, b, 0, 47, 26, 20), run = act.colour, family = f[1], line = line, under = under })
     S.swatches[#S.swatches + 1] = s
   end
   S.cutButton = textButton(gems, 0, 75, 90, 24, "", act.cut, 10, true)
@@ -872,15 +645,15 @@ local function buildPanel(canvas)
   S.smallButton = textButton(gems, 0, 75, 90, 24, "Under " .. SMALL .. " g", act.small, 10)
   S.smallMark, S.smallMarkSlot = plain(gems, "ui-line", 0, 96, 60, 1, GOLD)
 
-  local scroll = construct("ScrollBox", gems)
+  local scroll = ui.construct("ScrollBox", gems)
   for _, brush in ipairs({ "NormalThumbImage", "HoveredThumbImage", "DraggedThumbImage" }) do
-    try("scroll bar", function() paint(scroll.WidgetBarStyle[brush], brush == "NormalThumbImage" and rgba(.13, .105, .08) or rgba(.27, .22, .16)) end)
+    try("scroll bar", function() ui.paint(scroll.WidgetBarStyle[brush], brush == "NormalThumbImage" and rgba(.13, .105, .08) or rgba(.27, .22, .16)) end)
   end
   try("scroll bar", function() scroll:SetScrollbarThickness({ X = 4, Y = 4 }) end)
   S.scroll, S.scrollSlot = scroll, at(gems, scroll, 10, HEAD, 100, HEIGHT - HEAD - FOOT)
-  S.size = construct("SizeBox", scroll)
-  S.inside = construct("CanvasPanel", S.size)
-  fillWith(S.size, S.inside)
+  S.size = ui.construct("SizeBox", scroll)
+  S.inside = ui.construct("CanvasPanel", S.size)
+  ui.fillWith(S.size, S.inside)
   scroll:AddChild(S.size)
   S.info = text(gems, 9, WHITE, "")
   S.info:SetTextOverflowPolicy(1); S.info:SetClipping(1)
@@ -889,24 +662,24 @@ local function buildPanel(canvas)
   menu(gems, S.sortButton, "sort", { "heavy", "light", "quality", "price" }, SORT_NAMES, 170)
 
   -- the right edge can be dragged
-  local grip = rawButton(page, CLEAR, nil, rgba(.27, .165, .092, .55))
+  local grip = ui.rawButton(page, CLEAR, nil, rgba(.27, .165, .092, .55))
   grip:SetToolTipText(FText("Drag to make the panel wider or narrower"))
   S.grip, S.gripSlot = grip, at(page, grip, 0, 0, 9, HEIGHT)
-  local g = frame(grip)
+  local g = ui.frame(grip)
   for i = 0, 1 do at(g, box(g, rgba(.42, .27, .16)), 3 + i * 3, HEIGHT / 2 - 16, 1, 32) end
   fit(set[S.at.cols])
 end
 -- which tab, which list
 local function pages()
-  local paste = S.kind == "bench" and present("MeleeStones")
+  local paste = S.kind == "bench" and game.present("MeleeStones")
   S.docked = paste and set.tab == "paste"
   show(S.tabs[2].w, paste, VISIBLE); show(S.tabs[2].under, S.docked)
   show(S.tabs[1].under, paste and not S.docked)
   tint(S.tabs[1].text, S.docked and GREY or GOLD); tint(S.tabs[2].text, S.docked and GOLD or GREY)
-  show(S.gems, not S.docked, NO_CLICKS_SELF)
+  show(S.gems, not S.docked, ui.NO_CLICKS_SELF)
   if S.docked or choosing then S.menu = nil end
   for _, head in ipairs({ S.groupButton, S.sortButton }) do
-    show(head.holder, S.menu == head.menu, NO_CLICKS_SELF)
+    show(head.holder, S.menu == head.menu, ui.NO_CLICKS_SELF)
     for _, o in ipairs(head.options) do tint(o.text, set[o.key] == o.value and GOLD or WHITE) end
   end
 end
@@ -942,7 +715,7 @@ local function hold(bench, now)
   local idle = S.idle or {}
   local any = signs.piece and not idle.piece or signs.picture and not idle.picture
   if not signs.piece and not signs.picture then S.stuck = false end
-  local want = present("MeleeStones") and ask("MeleeStones.busy") == true
+  local want = game.present("MeleeStones") and game.ask("MeleeStones.busy") == true
   if S.held then
     if S.used[S.held] then log("placed"); S.held, S.stuck = nil, true
     elseif any then S.felt = true; want = true
@@ -973,7 +746,7 @@ local function hold(bench, now)
 end
 -- see-through while something is carried and the mouse is somewhere else
 local function fade()
-  local over = S.back:IsHovered() or S.dragging or S.docked and ask("MeleeStones.hover") == true
+  local over = S.back:IsHovered() or S.dragging or S.docked and game.ask("MeleeStones.hover") == true
   local want = S.carry and not over and HOLD_ALPHA or 1
   if S.alpha ~= want then
     S.alpha = want < S.alpha and math.max(want, S.alpha - .09) or math.min(want, S.alpha + .18)
@@ -983,8 +756,8 @@ end
 -- tells the other mod where its page is
 local function publish(now)
   if S.kind ~= "bench" then return end
-  tell("GemGrid.alive", now)
-  tell("GemGrid.dock", S.docked and string.format("%.1f %.1f %.1f %.1f %.4f %.2f %d", S.at.x + 12, S.at.y + 46, S.full - 30, HEIGHT - 56, S.k, S.alpha, S.born) or "")
+  game.tell("GemGrid.alive", now)
+  game.tell("GemGrid.dock", S.docked and string.format("%.1f %.1f %.1f %.1f %.4f %.2f %d", S.at.x + 12, S.at.y + 46, S.full - 30, HEIGHT - 56, S.k, S.alpha, S.born) or "")
 end
 
 local births = 0
@@ -999,7 +772,7 @@ local function close()
   end
   if s.open and bench then shift(bench, 0) end
   if s.open and alive(owner) then try("showing the list", drawList, owner, true) end
-  if s.kind == "bench" then tell("GemGrid.dock", ""); tell("GemGrid.alive", 0) end
+  if s.kind == "bench" then game.tell("GemGrid.dock", ""); game.tell("GemGrid.alive", 0) end
   S = nil
 end
 
@@ -1009,22 +782,18 @@ local function open(pc, kind, owner, win)
   S = { born = births, pc = pc, kind = kind, at = at_, bench = findBench, owner = findInventory, prices = true, open = set[at_.open], buttons = {}, pictures = {}, tiles = {}, cuts = {}, heads = {}, ids = {}, used = {}, place = {}, queue = {},
     seen = {}, said = {}, tints = {}, slow = 0, look = 0, alpha = 1, cols = set[at_.cols], shown = 0, waiting = {}, shapeless = 0 }
   local s = S
-  s.host, s.canvas = layer(pc, kind == "inventory" and alive(win) and orderOf(win) or 0)
-  local lib = find("/Script/UMG.Default__WidgetLayoutLibrary")
-  local size, scale = lib:GetViewportSize(pc), lib:GetViewportScale(pc)
-  s.k = size.Y / scale / 1080
-  if not (s.k > .3 and s.k < 4) then s.k = 1 end
+  ui.openLayer(kind == "inventory" and alive(win) and orderOf(win) or 0)
+  local size, scale
+  s.k, size, scale = ui.pageScale(pc)
   once(string.format("screen %.0f x %.0f, scale %.2f, panel x%.2f", size.X, size.Y, scale, s.k))
   try("quality colours", function()
-    local names = find(LIB)
+    local names = find(game.LIB)
     for q = 1, #GRADES do
       local c = names:GetMineralQualityColor(q, pc)
       c = c.SpecifiedColor or c
       if c.R + c.G + c.B > .02 then gradeColor[q] = { c.R, c.G, c.B } end
     end
   end)
-  s.flags = construct("VerticalBox", s.canvas); s.flags:SetVisibility(COLLAPSED); s.canvas:AddChildToCanvas(s.flags)
-  s.stock = construct("CanvasPanel", s.canvas); s.stock:SetVisibility(COLLAPSED); s.canvas:AddChildToCanvas(s.stock)
   if s.open then
     buildPanel(s.canvas)
     drawList(owner, false)
@@ -1032,7 +801,7 @@ local function open(pc, kind, owner, win)
   else
     local b = at_.button
     drawList(owner, true)
-    wordButton(s.canvas, b[1] * s.k, b[2] * s.k, b[3], b[4], "Gem grid", function() act.open(true) end, 11)
+    ui.wordButton(s.canvas, b[1] * s.k, b[2] * s.k, b[3], b[4], "Gem grid", function() act.open(true) end, 11)
   end
 end
 
@@ -1043,7 +812,7 @@ local function checkPrices(page)
   local rows, same, other = page.ListView_Inventory_0.EntryWidgetPool.ActiveWidgets, 0, 0
   for i = 1, #rows do
     local r = rows[i]
-    if alive(r) and className(r) == "WBP_ItemLine_C" and alive(r.WBP_CurrencyCost) then
+    if alive(r) and game.className(r) == "WBP_ItemLine_C" and alive(r.WBP_CurrencyCost) then
       local shown, own = math.abs(r.WBP_CurrencyCost.Cost), r.ItemData[PRICE]
       if shown == own then same = same + 1 else other = other + 1; once("price in the row " .. tostring(shown) .. ", of the gem " .. tostring(own)) end
     end
@@ -1073,10 +842,10 @@ local function refresh(bench)
   local used, chosen = {}, nil
   if S.kind == "bench" then
     local docked = bench.DockedGemGuids
-    for i = 1, #docked do used[guidText(docked[i])] = true end
-    chosen = guidText(bench.SelectedGemGuid)
+    for i = 1, #docked do used[game.guidText(docked[i])] = true end
+    chosen = game.guidText(bench.SelectedGemGuid)
   else
-    chosen = guidText(bench.CurrentItemData[ITEM_ID])
+    chosen = game.guidText(bench.CurrentItemData[ITEM_ID])
     if S.prices and not S.checked then try("prices", checkPrices, bench) end
   end
   local sign = chosen
@@ -1084,17 +853,13 @@ local function refresh(bench)
   S.used, S.chosen = used, chosen
   if S.sign ~= sign then S.sign, S.marks, S.dirty = sign, true, true end
 end
-local function findShapes() -- the actor that keeps the shapes of all gems, or nil
-  local o = FindFirstOf("BP_FacetStoneSaveActor_C")
-  if alive(o) then return o end
-end
 -- names, weights and colours of gems not seen before, a few in each frame
 local function learn(bench)
-  local keeper = findShapes()
+  local keeper = game.findShapes()
   if not keeper and S.shapeless < SHAPE_PATIENCE then S.shapeless = S.shapeless + 1; return end
   local want = {}
   for i = 1, math.min(12, #S.waiting) do want[table.remove(S.waiting)] = true end
-  local lib, items, shapes = find(LIB), bench.SortedItemArray, keeper and keeper.GemMeshDatas
+  local lib, items, shapes = find(game.LIB), bench.SortedItemArray, keeper and keeper.GemMeshDatas
   for i = 1, #items do
     local id = gemId(items[i])
     if want[id] then known[id] = try("a gem could not be read", describe, lib, S.pc, items[i], id, shapes) or { id = id, full = "Unknown gem", mineral = "Unknown", written = "Other", q = 1, weight = 1, price = 0, color = { .5, .5, .5 }, family = "White", hue = 0 } end
@@ -1107,7 +872,7 @@ end
 
 -- The first gem of a cut that has no picture: its shape is copied at once, and drawn from over the next frames.
 local function study(g)
-  local keeper = findShapes()
+  local keeper = game.findShapes()
   if not keeper then return end -- asked again in a later frame
   local V, T = {}, {}
   local ok, why = pcall(function()
@@ -1173,7 +938,7 @@ local function tick()
     if S then S.pc = pc end
   end
   if S then
-    for _, b in ipairs(clicks()) do
+    for _, b in ipairs(ui.clicks()) do
       if S.ready or not S.open then
         S.note, S.opened = nil, nil
         b.run(b)
@@ -1236,10 +1001,7 @@ RegisterLoadMapPreHook(function() -- everything from the old level is gone, and 
   S, pc_, broken, studying = nil, nil, nil, nil
   known, failed = {}, {}
 end)
--- Only one copy runs: should the player have it twice (say from the Workshop and by hand), the last one started does the work.
-local COPY = tostring({}) .. os.clock()
-tell("GemGrid.copy", COPY)
-local function mine() return ask("GemGrid.copy") == COPY end
+local mine = game.onlyCopy()
 LoopInGameThreadWithDelay(1, function()
   if not mine() then if S then pcall(close); S = nil end return end
   local ok, err = pcall(tick)

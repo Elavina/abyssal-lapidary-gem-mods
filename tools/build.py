@@ -19,16 +19,26 @@ APP = "3797790"  # Abyssal Lapidary
 LEFT_BY_USE = ("settings.txt", "lent.txt", "enabled.txt", "icons/cut-*")
 
 
-def files_of(name: str) -> list[Path]:
+def files_of(name: str) -> dict[Path, Path]:
+    """What a mod consists of: each file's place in ue4ss/Mods, and where it is here."""
     folder = ROOT / "mods" / name
-    return [f for f in sorted(folder.rglob("*")) if f.is_file() and not any(f.relative_to(folder).match(p) for p in LEFT_BY_USE)]
+    own = [f for f in folder.rglob("*") if f.is_file() and not any(f.relative_to(folder).match(p) for p in LEFT_BY_USE)]
+    files = {f.relative_to(ROOT / "mods"): f for f in own}
+    files |= {Path(name, "Scripts", f.name): f for f in (ROOT / "shared").glob("*.lua")}
+    return dict(sorted(files.items()))
+
+
+def install(name: str, mods: Path) -> None:
+    for place, file in files_of(name).items():
+        (mods / place).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(file, mods / place)
 
 
 def pack(name: str, version: str) -> Path:
     target = DIST / f"{name}-{version}.zip"
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
-        for file in files_of(name):
-            z.write(file, file.relative_to(ROOT / "mods"))
+        for place, file in files_of(name).items():
+            z.write(file, place)
     return target
 
 
@@ -47,10 +57,7 @@ def workshop(name: str, version: str, item: dict) -> Path:
     if target.exists():
         shutil.rmtree(target)
     mods = target / "content" / "ue4ss" / "Mods"
-    for file in files_of(name):
-        copy = mods / file.relative_to(ROOT / "mods")
-        copy.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(file, copy)
+    install(name, mods)
     (mods / "mods.txt").write_text(f"{name} : 1\n", encoding="utf-8")
     shutil.copy(source / "preview.jpg", target)
     note = note_of(name, version)

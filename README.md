@@ -15,8 +15,8 @@ Easiest: subscribe on the Workshop and import with [Abyssal Lapidary Mods Manage
 
 By hand:
 1. Install [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) 4.0.0.
-2. Copy `mods/GemGrid` and/or `mods/MeleeStones` into `GCMC/Binaries/Win64/ue4ss/Mods`.
-3. Put an empty file called `enabled.txt` into each copied folder, then restart the game.
+2. Unpack the zip of each mod you want from [Releases](https://github.com/Elavina/abyssal-lapidary-gem-mods/releases) into `GCMC/Binaries/Win64/ue4ss/Mods`. The folders in this repository are not complete mods; `python tools/build.py` makes the same zips in `dist/`.
+3. Put an empty file called `enabled.txt` into each unpacked folder, then restart the game.
 
 ## Your save
 
