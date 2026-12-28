@@ -14,12 +14,23 @@ local HEIGHT = 590
 local PLACES = {
   bench = { x = 40, y = 372, min = 4, max = 18, open = "open", cols = "cols", button = { 436, 382, 96, 30 } },
   inventory = { x = 126, y = 338, min = 4, max = 6, open = "invopen", cols = "invcols", button = { 646, 366, 84, 28 } } }
+local PREVIEW_X, PREVIEW_SHIFT = 620, 372 -- a panel at the bench that reaches further right than this moves the game's preview by so much
+-- seconds between two looks at: the player, where the player is, the game's list of gems, what the mouse is on, cuts without a picture
+local EVERY = { player = 1, place = .1, list = .4, mouse = .04, cuts = 5 }
 local SHAPE_PATIENCE = 120 -- frames: how long to wait for the shapes of the gems, before showing them without
 local LEARN_TIME = .004 -- seconds of a frame for reading gems not seen before
-local TILE_W, TILE_H, GAP = 92, 100, 5
+local DRAW_TIME = .004 -- the same for drawing pictures of cuts
+local TILES_A_FRAME = 8 -- how many tiles are built in one frame
+local PICKUP_TIME, HAND_PATIENCE = .6, .5 -- seconds: for a gem to show up in hand, and for the hand to be empty before the panel comes back
 local HOLD_COLS = 5 -- while carrying a gem: as wide as the game's own list
 local HOLD_ALPHA = 0.25 -- and this visible: 1 solid, 0 invisible
+local FADE_OUT, FADE_IN = .09, .18 -- by how much in one frame
 local HEAD, FOOT = 108, 26 -- room for the controls above and the description below the tiles
+local EDGES = 34 -- how much wider the panel is than its tiles
+local COLOURS_X, COLOURS_Y, BUTTONS_Y = 52, 47, 75 -- where the row of colours and the row of buttons are
+local HEADING_H = 26 -- a heading between the tiles
+local NARROW = 5 -- with fewer columns than this the buttons get short names
+local DOCK = { left = 12, top = 46, right = 18, bottom = 10 } -- the room around the page of MeleeStones in this panel
 
 local FOLDER = (debug.getinfo(1, "S").source:gsub("^@", "")):match("^(.*)[\\/][Ss]cripts[\\/]") or "ue4ss/Mods/GemGrid"
 local PICTURES = FOLDER .. "/icons/" -- for the engine, which takes this path as it is
@@ -167,7 +178,7 @@ end
 
 ---------------------------------------------------------------- widgets
 
-local S -- everything about the open panel
+local S -- everything about the open panel; S.hand is what the player carries
 
 -- "cut-Pear-side-lines" > "cut-Pear", "-side-lines"
 local function splitPicture(name)
@@ -186,8 +197,14 @@ end
 local ui = dofile(FOLDER .. "/Scripts/panel.lua")(game, PICTURES, function() return S end, neutralInstead)
 local rgba, at, box, text, plain, show, say, tint = ui.rgba, ui.at, ui.box, ui.text, ui.plain, ui.show, ui.say, ui.tint
 local WHITE, GOLD, BRASS, CLEAR = ui.WHITE, ui.GOLD, ui.BRASS, ui.CLEAR
+local VISIBLE, TILE_W, TILE_H, GAP = ui.VISIBLE, ui.TILE_W, ui.TILE_H, ui.GAP
 local GREY = rgba(.27, .23, .18) -- the game's dimmed text
-local VISIBLE = 0 -- ESlateVisibility
+local COLOR = {
+  hover = rgba(.09, .08, .068, .6), grip = rgba(.27, .165, .092, .55), -- the mouse on a text button, on the edge of the panel
+  thumb = rgba(.13, .105, .08), thumbHover = rgba(.27, .22, .16), -- the scroll bar
+  menu = rgba(.004, .003, .002, .98), -- behind an open list
+  inUse = rgba(0, 0, 0, .66), -- over a gem that is in the piece
+  cut = { .75, .72, .66 } } -- the gems in the list of cuts
 
 -- the largest size, up to most, at which this fits into so many units
 local ADVANCE = { 253, 335, 417, 598, 573, 948, 792, 218, 385, 385, 482, 593, 332, 359, 332, 380, 578, 468, 579, 578, 577, 579, 579, 571, 579, 582, 332, 332, 593, 593, 593, 455, 946, 735, 692, 697, 781, 660, 640, 750, 860, 417, 418, 752, 635, 990, 807, 777, 660, 777, 736, 584, 680, 809, 725, 1075, 715, 695, 617, 360, 380, 360, 593, 580, 442, 573, 658, 554, 646, 562, 396, 584, 677, 342, 325, 632, 346, 994, 674, 612, 657, 626, 484, 488, 382, 667, 565, 859, 584, 570, 509, 378, 328, 378, 593 }
@@ -209,13 +226,13 @@ local choosing = false        -- the page with all cuts is open
 
 -- text that can be clicked, without a frame: tabs, and the heads of lists with a small triangle
 local function textButton(canvas, x, y, w, h, label, run, size, triangle)
-  local b = ui.rawButton(canvas, CLEAR, nil, rgba(.09, .08, .068, .6))
+  local b = ui.rawButton(canvas, CLEAR, nil, COLOR.hover)
   local c = ui.frame(b)
   size = size or 10
   local t = text(c, size, WHITE, label)
-  t:SetTextOverflowPolicy(1); t:SetClipping(1)
+  ui.oneLine(t)
   local r = { w = b, text = t, run = run }
-  r.textSlot = at(c, t, 5, (h - size * 1.95) / 2, w - (triangle and 24 or 10), size * 1.95)
+  r.textSlot = at(c, t, 5, (h - size * ui.LINE) / 2, w - (triangle and 24 or 10), size * ui.LINE)
   if triangle then local _, slot = plain(c, "ui-down", w - 17, h / 2 - 6, 12, 12, WHITE); r.triangle = slot end
   r.slot = at(canvas, b, x, y, w, h)
   r.h, r.size_ = h, size
@@ -223,13 +240,12 @@ local function textButton(canvas, x, y, w, h, label, run, size, triangle)
 end
 local function resize(b, x, y, w)
   b.slot:SetPosition({ X = x, Y = y }); b.slot:SetSize({ X = w, Y = b.h })
-  b.textSlot:SetSize({ X = w - (b.triangle and 24 or 10), Y = b.size_ * 1.95 })
+  b.textSlot:SetSize({ X = w - (b.triangle and 24 or 10), Y = b.size_ * ui.LINE })
   if b.triangle then b.triangle:SetPosition({ X = w - 17, Y = b.h / 2 - 6 }) end
 end
 local function caption(canvas, s, x, y, w, size, color)
   local t = text(canvas, size, color, s)
-  t:SetJustification(1)
-  t:SetTextOverflowPolicy(1); t:SetClipping(1) -- too long: "..."
+  t:SetJustification(ui.CENTER); ui.oneLine(t)
   return t, at(canvas, t, x, y, w, size * 2)
 end
 
@@ -239,7 +255,7 @@ local DENSITY = 2.7 -- grams in a cube with sides of one unit of the game, for m
 local function newTile(g)
   if S.tiles[g.id] then S.tiles[g.id].w:RemoveFromParent() end
   local icon, long = pictureOf(g.cut)
-  local b = ui.rawButton(S.inside, ui.TILE, rgba(.05, .035, .022), ui.GLOW)
+  local b = ui.rawButton(S.inside, ui.TILE, ui.TILE_EDGE, ui.GLOW)
   local c = ui.frame(b)
   local q = gradeColor[g.q]
   if q then
@@ -254,11 +270,11 @@ local function newTile(g)
   local small = fitting(name, 9, TILE_W - 5)
   caption(c, name, 0, 65 + (9 - small) * .8, TILE_W, small, WHITE)
   local priced = S.kind == "inventory" and S.prices
-  caption(c, string.format("%.1f g", g.weight) .. (priced and "  ·  " .. thousands(g.price) or ""), 1, priced and 80 or 79, TILE_W - 2, priced and 7 or 8, rgba(.45, .37, .27))
-  local used = box(c, rgba(0, 0, 0, .66), nil, 0, 0)
+  caption(c, string.format("%.1f g", g.weight) .. (priced and "  ·  " .. thousands(g.price) or ""), 1, priced and 80 or 79, TILE_W - 2, priced and 7 or 8, ui.MUTED)
+  local used = box(c, COLOR.inUse, nil, 0, 0)
   at(c, used, 0, 0, TILE_W, TILE_H)
   local word = caption(c, "in use", 2, 26, TILE_W - 4, 10, GOLD)
-  local mark = box(c, rgba(1, .9, .75, .07), GOLD, 1, 0)
+  local mark = box(c, ui.CHOSEN, GOLD, 1, 0)
   at(c, mark, 0, 0, TILE_W, TILE_H)
   used:SetVisibility(ui.COLLAPSED); word:SetVisibility(ui.COLLAPSED); mark:SetVisibility(ui.COLLAPSED)
   local tile = ui.register({ w = b, id = g.id, icon = pictureOf(g.cut), run = act.pick, used = used, word = word, mark = mark })
@@ -272,14 +288,14 @@ end
 local function newCut(cut)
   if S.cuts[cut] then S.cuts[cut].w:RemoveFromParent() end
   local icon = pictureOf(cut)
-  local b = ui.rawButton(S.inside, ui.TILE, rgba(.05, .035, .022), ui.GLOW)
+  local b = ui.rawButton(S.inside, ui.TILE, ui.TILE_EDGE, ui.GLOW)
   local c = ui.frame(b)
-  ui.gemImage(c, icon, { .75, .72, .66 }, TILE_W / 2, 30, 44)
-  ui.gemImage(c, icon .. "-side", { .75, .72, .66 }, TILE_W - 13, 11, 22)
+  ui.gemImage(c, icon, COLOR.cut, TILE_W / 2, 30, 44)
+  ui.gemImage(c, icon .. "-side", COLOR.cut, TILE_W - 13, 11, 22)
   local label = text(c, 8, WHITE, titleOf(cut))
-  label:SetJustification(1); label:SetAutoWrapText(true)
+  label:SetJustification(ui.CENTER); label:SetAutoWrapText(true)
   at(c, label, 2, 55, TILE_W - 4, 30)
-  local count = caption(c, "", 2, 85, TILE_W - 4, 7, rgba(.45, .37, .27))
+  local count = caption(c, "", 2, 85, TILE_W - 4, 7, ui.MUTED)
   local tile = ui.register({ w = b, cut = cut, icon = pictureOf(cut), run = act.chooseCut, count = count })
   tile.slot = at(S.inside, b, 0, 0, TILE_W, TILE_H)
   S.cuts[cut] = tile
@@ -290,7 +306,7 @@ local function move(tile, x, y) if tile.x ~= x or tile.y ~= y then tile.x, tile.
 local function heading(i, s, y)
   local h = S.heads[i]
   if not h then
-    h = { text = text(S.inside, 11, WHITE), line = box(S.inside, rgba(.12, .075, .043)) }
+    h = { text = text(S.inside, 11, WHITE), line = box(S.inside, ui.RULE) }
     h.a, h.b = at(S.inside, h.text, 2, y, 400, 22), at(S.inside, h.line, 0, y + 21, S.wide, 1)
     S.heads[i] = h
   end
@@ -301,7 +317,7 @@ end
 local GROUP_NAMES = { colour = "By colour", cut = "By cut", none = "Not grouped" }
 -- where the panel is at its narrowest
 local SHORT = { ["Not grouped"] = "Ungrouped", ["Heaviest first"] = "Heaviest", ["Lightest first"] = "Lightest", ["Best quality first"] = "Best quality", ["Highest price first"] = "Top price", ["Back to gems"] = "Back" }
-local function short(s) return S.cols < 5 and SHORT[s] or s end
+local function short(s) return S.cols < NARROW and SHORT[s] or s end
 local SORT_NAMES = { heavy = "Heaviest first", light = "Lightest first", quality = "Best quality first", price = "Highest price first" }
 local SORTS = {
   heavy = function(a, b) if a.weight ~= b.weight then return a.weight > b.weight end end,
@@ -350,10 +366,10 @@ local function layout()
     for i, cut in ipairs(list) do
       local tile = outdated(S.cuts[cut], cut) and newCut(cut) or S.cuts[cut]
       say(tile.count, cuts[cut] .. (cuts[cut] == 1 and " gem" or " gems"))
-      move(tile, (i - 1) % S.cols * (TILE_W + GAP), 26 + (i - 1) // S.cols * (TILE_H + GAP))
+      move(tile, (i - 1) % S.cols * (TILE_W + GAP), HEADING_H + (i - 1) // S.cols * (TILE_H + GAP))
     end
     heading(1, "Choose a cut", 0); heads = 1
-    y = 26 + math.ceil(#list / S.cols) * (TILE_H + GAP)
+    y = HEADING_H + math.ceil(#list / S.cols) * (TILE_H + GAP)
   else
     local count = {}
     for _, g in ipairs(gems) do local k = groupOf(g); count[k] = (count[k] or 0) + 1 end
@@ -362,7 +378,7 @@ local function layout()
       if k ~= last then
         if last then y = y + TILE_H + GAP + 5 end
         col, last = 0, k
-        if name then heads = heads + 1; heading(heads, name .. "   " .. count[k], y); y = y + 26 end
+        if name then heads = heads + 1; heading(heads, name .. "   " .. count[k], y); y = y + HEADING_H end
       elseif col == S.cols then col, y = 0, y + TILE_H + GAP end
       S.place[g.id] = { col * (TILE_W + GAP), y }
       if outdated(S.tiles[g.id], g.cut) then S.queue[#S.queue + 1] = g.id end
@@ -378,11 +394,11 @@ local function layout()
   end
   for cut, tile in pairs(S.cuts) do show(tile.w, choosing and cuts[cut] ~= nil, VISIBLE) end
   S.size:SetHeightOverride(math.max(y, 10))
-  local x = 52
+  local x = COLOURS_X
   for _, b in ipairs(S.swatches) do
     local there = not b.family or colourCount[b.family] ~= nil or colourFilter == b.family
     show(b.w, there, VISIBLE)
-    if b.family and there then b.slot:SetPosition({ X = x, Y = 47 }); b.under:SetPosition({ X = x - 2, Y = 45 }); x = x + S.step end
+    if b.family and there then b.slot:SetPosition({ X = x, Y = COLOURS_Y }); b.under:SetPosition({ X = x - 2, Y = COLOURS_Y - 2 }); x = x + S.step end
     show(b.line, colourFilter == b.family)
   end
   say(S.cutButton.text, choosing and short("Back to gems") or cutFilter and titleOf(cutFilter) .. "  ×" or "All cuts")
@@ -474,9 +490,10 @@ function act.pick(b)
   local r = resolve(b.id)
   if not r then S.note = "Could not pick this one here. Please use the game's list."; return end
   log("picked " .. known[b.id].full .. ", row " .. r.index)
-  if not S.carry then S.idle = heldSigns(r.bench) end -- signs that are there without a gem in hand say nothing
+  local hand = S.hand
+  if not hand.carry then hand.idle = heldSigns(r.bench) end -- signs that are there without a gem in hand say nothing
   r.bench:OnCompItemClick_Event(r.comp, r.index, r.variant, r.item)
-  S.held, S.heldAt, S.felt, S.stuck = b.id, os.clock(), nil, false
+  hand.held, hand.heldAt, hand.felt, hand.stuck = b.id, os.clock(), nil, false
   S.slow = 0
 end
 function act.chooseCut(b) cutFilter, choosing, S.dirty, S.top = b.cut, false, true, true end
@@ -500,9 +517,9 @@ local function previewWindow(bench)
   if not alive(render) or not alive(list) then return end
   local above = {}
   local w = list
-  for _ = 1, 40 do w = w:GetParent(); if not alive(w) then break end above[w:GetAddress()] = true end
+  for _ = 1, game.DEEPEST do w = w:GetParent(); if not alive(w) then break end above[w:GetAddress()] = true end
   local part = render
-  for _ = 1, 40 do
+  for _ = 1, game.DEEPEST do
     local up = part:GetParent()
     if not alive(up) or above[up:GetAddress()] or game.className(up) == "CanvasPanel" then return part end
     part = up
@@ -514,6 +531,8 @@ local function shift(bench, by)
     if alive(w) then w:SetRenderTranslation({ X = by, Y = 0 }); once("preview window: " .. game.className(w) .. " " .. w:GetFName():ToString()) end
   end)
 end
+
+local function makeRoom(bench) shift(bench, S.at.x + S.full > PREVIEW_X and PREVIEW_SHIFT or 0) end
 
 local function findBench() return game.findBench(pc_) end
 
@@ -569,11 +588,12 @@ end
 ---------------------------------------------------------------- opening and closing
 
 
+local function scrollTo(y) S.scrollTo, S.scrollFor = y, 2 end -- in this frame and once more in the next
 -- gives the panel this many columns; every part gets its new place, nothing is built again
 local function fit(cols)
   S.cols = cols
   local wide = cols * (TILE_W + GAP) - GAP
-  local full = wide + 34
+  local full = wide + EDGES
   S.wide, S.full = wide, full
   local function to(slot, x, y, w, h) slot:SetPosition({ X = x, Y = y }); slot:SetSize({ X = w, Y = h }) end
   S.panel:SetWidthOverride(full)
@@ -582,7 +602,7 @@ local function fit(cols)
   to(S.back2.slot, full - 104, 12, 92, 24)
   to(S.gemsPage, 0, 0, full, HEIGHT)
   to(S.gripSlot, full - 9, 0, 9, HEIGHT)
-  local step = math.min(36, (full - 20 - 44) / #FAMILIES)
+  local step = math.min(36, (full - COLOURS_X - 12) / #FAMILIES)
   S.step = step
   for i = 2, #S.swatches do
     local b = S.swatches[i]
@@ -590,10 +610,10 @@ local function fit(cols)
   end
   local room, x = full - 26, 10
   for i, b in ipairs({ S.cutButton, S.groupButton, S.sortButton, S.smallButton }) do
-    local w = math.min(({ 190, 130, 170, 100 })[i], room * (cols < 5 and { .22, .275, .285, .215 } or { .25, .245, .32, .18 })[i])
-    resize(b, x, 75, w)
-    if b.list then b.list:SetPosition({ X = x, Y = 100 }) end
-    if b == S.smallButton then S.smallMarkSlot:SetPosition({ X = x + 6, Y = 96 }); S.smallMarkSlot:SetSize({ X = w - 14, Y = 1 }) end
+    local w = math.min(({ 190, 130, 170, 100 })[i], room * (cols < NARROW and { .22, .275, .285, .215 } or { .25, .245, .32, .18 })[i])
+    resize(b, x, BUTTONS_Y, w)
+    if b.list then b.list:SetPosition({ X = x, Y = BUTTONS_Y + 25 }) end
+    if b == S.smallButton then S.smallMarkSlot:SetPosition({ X = x + 6, Y = BUTTONS_Y + 21 }); S.smallMarkSlot:SetSize({ X = w - 14, Y = 1 }) end
     x = x + w + 2
   end
   to(S.scrollSlot, 10, HEAD, wide + 14, HEIGHT - HEAD - FOOT)
@@ -605,7 +625,7 @@ end
 local function menu(canvas, head, key, order, names, w)
   local holder = ui.construct("CanvasPanel", canvas)
   local h = #order * 26 + 8
-  at(holder, box(holder, rgba(.004, .003, .002, .98), BRASS, 1, 0), 0, 0, w, h)
+  at(holder, box(holder, COLOR.menu, BRASS, 1, 0), 0, 0, w, h)
   head.list = at(canvas, holder, 0, 0, w, h)
   head.menu, head.holder, head.options = key, holder, {}
   for i, v in ipairs(order) do
@@ -624,17 +644,16 @@ local function buildPanel(canvas)
   local page = ui.wheelPage(back)
   S.back, S.panel = back, size
   ui.place(canvas, size, S.at.x, S.at.y, S.k)
-  local bronze = rgba(.42, .27, .16)
   local _
-  _, S.lineTop = plain(page, "ui-line", 0, 0, 10, 2, bronze)
-  _, S.lineBottom = plain(page, "ui-line", 0, 0, 10, 2, bronze)
-  _, S.diamond = plain(page, "ui-diamond", 0, 0, 18, 18, bronze)
+  _, S.lineTop = plain(page, "ui-line", 0, 0, 10, 2, ui.BRONZE)
+  _, S.lineBottom = plain(page, "ui-line", 0, 0, 10, 2, ui.BRONZE)
+  _, S.diamond = plain(page, "ui-diamond", 0, 0, 18, 18, ui.BRONZE)
 
   -- first line: the gems, the paste stones if that mod is there, and the way back
   S.tabs = {}
   for i, t in ipairs({ { "gems", "Faceted gems" }, { "paste", "Paste stones" } }) do
     local b = textButton(page, 8 + (i - 1) * 124, 10, 120, 28, t[2], act.tab, 12)
-    b.tab, b.under = t[1], plain(page, "ui-line", 10 + (i - 1) * 124, 38, 112, 2, bronze)
+    b.tab, b.under = t[1], plain(page, "ui-line", 10 + (i - 1) * 124, 38, 112, 2, ui.BRONZE)
     S.tabs[i] = b
   end
   S.back2 = ui.wordButton(page, 0, 12, 92, 24, "Game's list", function() act.open(false) end, 9)
@@ -643,27 +662,27 @@ local function buildPanel(canvas)
   local gems = ui.construct("CanvasPanel", page)
   gems:SetVisibility(ui.NO_CLICKS_SELF)
   S.gems, S.gemsPage = gems, at(page, gems, 0, 0, 10, HEIGHT)
-  local all = textButton(gems, 8, 45, 38, 24, "All", act.colour, 10)
-  all.line = plain(gems, "ui-line", 12, 67, 28, 2, GOLD)
+  local all = textButton(gems, 8, COLOURS_Y - 2, 38, 24, "All", act.colour, 10)
+  all.line = plain(gems, "ui-line", 12, COLOURS_Y + 20, 28, 2, GOLD)
   S.swatches = { all }
   for _, f in ipairs(FAMILIES) do
     local c = rgba(f[2], f[3], f[4])
     local line = box(gems, CLEAR, GOLD, 1, 0)
-    local under = at(gems, line, 0, 45, 26, 24)
+    local under = at(gems, line, 0, COLOURS_Y - 2, 26, 24)
     local b = ui.rawButton(gems, c, BRASS, c)
     b:SetToolTipText(FText(f[1]))
-    local s = ui.register({ w = b, slot = at(gems, b, 0, 47, 26, 20), run = act.colour, family = f[1], line = line, under = under })
+    local s = ui.register({ w = b, slot = at(gems, b, 0, COLOURS_Y, 26, 20), run = act.colour, family = f[1], line = line, under = under })
     S.swatches[#S.swatches + 1] = s
   end
-  S.cutButton = textButton(gems, 0, 75, 90, 24, "", act.cut, 10, true)
-  S.groupButton = textButton(gems, 0, 75, 90, 24, "", act.menu, 10, true)
-  S.sortButton = textButton(gems, 0, 75, 90, 24, "", act.menu, 10, true)
-  S.smallButton = textButton(gems, 0, 75, 90, 24, "Under " .. SMALL .. " g", act.small, 10)
-  S.smallMark, S.smallMarkSlot = plain(gems, "ui-line", 0, 96, 60, 1, GOLD)
+  S.cutButton = textButton(gems, 0, BUTTONS_Y, 90, 24, "", act.cut, 10, true)
+  S.groupButton = textButton(gems, 0, BUTTONS_Y, 90, 24, "", act.menu, 10, true)
+  S.sortButton = textButton(gems, 0, BUTTONS_Y, 90, 24, "", act.menu, 10, true)
+  S.smallButton = textButton(gems, 0, BUTTONS_Y, 90, 24, "Under " .. SMALL .. " g", act.small, 10)
+  S.smallMark, S.smallMarkSlot = plain(gems, "ui-line", 0, BUTTONS_Y + 21, 60, 1, GOLD)
 
   local scroll = ui.construct("ScrollBox", gems)
   for _, brush in ipairs({ "NormalThumbImage", "HoveredThumbImage", "DraggedThumbImage" }) do
-    try("scroll bar", function() ui.paint(scroll.WidgetBarStyle[brush], brush == "NormalThumbImage" and rgba(.13, .105, .08) or rgba(.27, .22, .16)) end)
+    try("scroll bar", function() ui.paint(scroll.WidgetBarStyle[brush], brush == "NormalThumbImage" and COLOR.thumb or COLOR.thumbHover) end)
   end
   try("scroll bar", function() scroll:SetScrollbarThickness({ X = 4, Y = 4 }) end)
   S.scroll, S.scrollSlot = scroll, at(gems, scroll, 10, HEAD, 100, HEIGHT - HEAD - FOOT)
@@ -672,17 +691,17 @@ local function buildPanel(canvas)
   ui.fillWith(S.size, S.inside)
   scroll:AddChild(S.size)
   S.info = text(gems, 9, WHITE, "")
-  S.info:SetTextOverflowPolicy(1); S.info:SetClipping(1)
+  ui.oneLine(S.info)
   S.infoSlot = at(gems, S.info, 12, HEIGHT - FOOT + 3, 100, FOOT - 4)
   menu(gems, S.groupButton, "group", { "colour", "cut", "none" }, GROUP_NAMES, 130)
   menu(gems, S.sortButton, "sort", { "heavy", "light", "quality", "price" }, SORT_NAMES, 170)
 
   -- the right edge can be dragged
-  local grip = ui.rawButton(page, CLEAR, nil, rgba(.27, .165, .092, .55))
+  local grip = ui.rawButton(page, CLEAR, nil, COLOR.grip)
   grip:SetToolTipText(FText("Drag to make the panel wider or narrower"))
   S.grip, S.gripSlot = grip, at(page, grip, 0, 0, 9, HEIGHT)
   local g = ui.frame(grip)
-  for i = 0, 1 do at(g, box(g, rgba(.42, .27, .16)), 3 + i * 3, HEIGHT / 2 - 16, 1, 32) end
+  for i = 0, 1 do at(g, box(g, ui.BRONZE), 3 + i * 3, HEIGHT / 2 - 16, 1, 32) end
   fit(set[S.at.cols])
 end
 -- which tab, which list
@@ -705,7 +724,7 @@ local function drag()
   if held then
     local lib = find("/Script/UMG.Default__WidgetLayoutLibrary")
     local mouse = lib:GetMousePositionOnViewport(pc_)
-    local cols = math.floor((mouse.X / S.k - S.at.x - 34 + GAP) / (TILE_W + GAP) + .5)
+    local cols = math.floor((mouse.X / S.k - S.at.x - EDGES + GAP) / (TILE_W + GAP) + .5)
     cols = math.max(S.at.min, math.min(S.at.max, cols))
     S.dragging = true
     if cols ~= S.cols then set[S.at.cols] = cols; S.slim = nil; fit(cols) end
@@ -727,45 +746,45 @@ end
 -- the piece that follows the mouse, and a picture of it while it is not over the jewellery. Between two stones that are placed one after
 -- the other the hand is empty for a moment: only after a while of that the panel comes back.
 local function hold(bench, now)
-  local signs = heldSigns(bench)
-  local idle = S.idle or {}
+  local hand, signs = S.hand, heldSigns(bench)
+  local idle = hand.idle or {}
   local any = signs.piece and not idle.piece or signs.picture and not idle.picture
-  if not signs.piece and not signs.picture then S.stuck = false end
+  if not signs.piece and not signs.picture then hand.stuck = false end
   local want = game.present("MeleeStones") and game.ask("MeleeStones.busy") == true
-  if S.held then
-    if S.used[S.held] then log("placed"); S.held, S.stuck = nil, true
-    elseif any then S.felt = true; want = true
-    elseif now - S.heldAt < .6 or not S.felt and S.chosen == S.held then want = true
-    else log("put down" .. (S.felt and "" or " (never seen in hand)")); S.held = nil end
-  elseif any and S.stuck == false then
-    S.others = (S.others or 0) + 1
-    if S.others > 1 then want = true end
+  if hand.held then
+    if S.used[hand.held] then log("placed"); hand.held, hand.stuck = nil, true
+    elseif any then hand.felt = true; want = true
+    elseif now - hand.heldAt < PICKUP_TIME or not hand.felt and S.chosen == hand.held then want = true
+    else log("put down" .. (hand.felt and "" or " (never seen in hand)")); hand.held = nil end
+  elseif any and hand.stuck == false then
+    hand.others = (hand.others or 0) + 1
+    if hand.others > 1 then want = true end
   end
-  if not any then S.others = 0 end
+  if not any then hand.others = 0 end
   if want then
-    S.quiet = nil
-    if not S.carry then
-      S.carry = true
+    hand.quiet = nil
+    if not hand.carry then
+      hand.carry = true
       if set.cols > HOLD_COLS then
         S.slim, S.keep = true, S.scroll:GetScrollOffset()
         fit(HOLD_COLS)
-        if S.held then S.follow = S.held else S.scrollTo, S.scrollFor = 0, 2 end -- keep the picked gem in view
+        if hand.held then S.follow = hand.held else scrollTo(0) end -- keep the picked gem in view
       end
     end
-  elseif S.carry then
-    S.quiet = S.quiet or now
-    if now - S.quiet > .5 then
-      S.carry, S.idle = nil, nil
-      if S.slim then S.slim = nil; fit(set.cols); S.scrollTo, S.scrollFor = S.keep or 0, 2 end
+  elseif hand.carry then
+    hand.quiet = hand.quiet or now
+    if now - hand.quiet > HAND_PATIENCE then
+      hand.carry, hand.idle = nil, nil
+      if S.slim then S.slim = nil; fit(set.cols); scrollTo(S.keep or 0) end
     end
   end
 end
 -- see-through while something is carried and the mouse is somewhere else
 local function fade()
   local over = S.back:IsHovered() or S.dragging or S.docked and game.ask("MeleeStones.hover") == true
-  local want = S.carry and not over and HOLD_ALPHA or 1
+  local want = S.hand.carry and not over and HOLD_ALPHA or 1
   if S.alpha ~= want then
-    S.alpha = want < S.alpha and math.max(want, S.alpha - .09) or math.min(want, S.alpha + .18)
+    S.alpha = want < S.alpha and math.max(want, S.alpha - FADE_OUT) or math.min(want, S.alpha + FADE_IN)
     S.panel:SetRenderOpacity(S.alpha)
   end
 end
@@ -773,7 +792,8 @@ end
 local function publish(now)
   if S.kind ~= "bench" then return end
   game.tell("GemGrid.alive", now)
-  game.tell("GemGrid.dock", S.docked and string.format("%.1f %.1f %.1f %.1f %.4f %.2f %d", S.at.x + 12, S.at.y + 46, S.full - 30, HEIGHT - 56, S.k, S.alpha, S.born) or "")
+  game.tell("GemGrid.dock", S.docked and string.format("%.1f %.1f %.1f %.1f %.4f %.2f %d", S.at.x + DOCK.left, S.at.y + DOCK.top,
+    S.full - DOCK.left - DOCK.right, HEIGHT - DOCK.top - DOCK.bottom, S.k, S.alpha, S.born) or "")
 end
 
 local births = 0
@@ -796,7 +816,7 @@ local function open(pc, kind, owner, win)
   local at_ = PLACES[kind]
   births = births + 1
   S = { born = births, pc = pc, kind = kind, at = at_, bench = findBench, owner = findInventory, prices = true, open = set[at_.open], buttons = {}, pictures = {}, tiles = {}, cuts = {}, heads = {}, ids = {}, used = {}, place = {}, queue = {},
-    seen = {}, said = {}, tints = {}, slow = 0, look = 0, alpha = 1, cols = set[at_.cols], shown = 0, waiting = {}, shapeless = 0 }
+    seen = {}, said = {}, tints = {}, hand = {}, slow = 0, look = 0, alpha = 1, cols = set[at_.cols], shown = 0, waiting = {}, shapeless = 0 }
   local s = S
   ui.openLayer(kind == "inventory" and alive(win) and orderOf(win) or 0)
   local size, scale
@@ -813,7 +833,7 @@ local function open(pc, kind, owner, win)
   if s.open then
     buildPanel(s.canvas)
     drawList(owner, false)
-    if kind == "bench" then shift(owner, s.at.x + s.wide + 34 > 620 and 372 or 0) end
+    if kind == "bench" then makeRoom(owner) end
   else
     local b = at_.button
     drawList(owner, true)
@@ -935,7 +955,7 @@ local function drawFiles(name, V, T)
 end
 local function startDrawing(now)
   if unwritable or now < nextLook then return end
-  nextLook = now + 5
+  nextLook = now + EVERY.cuts
   local method, cut = nextCut()
   if not method then
     if drawn > 0 then log("drew pictures of " .. drawn .. " cuts"); drawn = 0 end
@@ -949,7 +969,7 @@ local function startDrawing(now)
 end
 -- A job has only numbers in it and nothing of the game, so it goes on after a new level is loaded.
 local function draw(now)
-  local stop = os.clock() + .004
+  local stop = os.clock() + DRAW_TIME
   if not job then startDrawing(now) end
   while job and os.clock() < stop do
     local ok, long = coroutine.resume(job.run)
@@ -984,7 +1004,7 @@ local function tick()
   if not alive(pc_) then
     pc_ = nil
     if now < nextPc then return end
-    nextPc = now + 1
+    nextPc = now + EVERY.player
     local pc = FindFirstOf("BP_GCMCPlayerController_C")
     if not alive(pc) then return end
     pc_, nextPc = pc, 0
@@ -1003,32 +1023,32 @@ local function tick()
     if S.again then close(); nextPc = 0 end
   end
   if not S or now >= S.look then
-    if not S then if now < nextPc then return end nextPc = now + .1 end
+    if not S then if now < nextPc then return end nextPc = now + EVERY.place end
     local kind, bench, win = findPlace()
     if not bench then close(); broken = nil; return end
     if broken then return end
     if S and S.kind ~= kind then close() end
     if not kind then return end
     if not S then open(pc_, kind, bench, win) end
-    S.look = now + .1
-    if S.open and (now >= S.slow or S.carry) then S.slow = now + .4; refresh(bench) end
+    S.look = now + EVERY.place
+    if S.open and (now >= S.slow or S.hand.carry) then S.slow = now + EVERY.list; refresh(bench) end
     if S.open and S.ready then
       if kind == "bench" then hold(bench, now) end
-      if S.refit then S.refit = nil; if not S.slim then fit(set[S.at.cols]); if kind == "bench" then shift(bench, S.at.x + S.wide + 34 > 620 and 372 or 0) end end end
+      if S.refit then S.refit = nil; if not S.slim then fit(set[S.at.cols]); if kind == "bench" then makeRoom(bench) end end end
     end
   end
   if not S.open then return end
   pages(); drag(); publish(now)
   if #S.waiting > 0 then local kind, bench = findPlace(); if kind == S.kind then learn(bench) end return end
   if S.dirty then layout(); if S.top then S.top = nil; S.scroll:ScrollToStart() end
-    if S.follow then local p = S.place[S.follow]; S.follow = nil; if p then S.scrollTo, S.scrollFor = math.max(0, p[2] - 130), 2 end end
+    if S.follow then local p = S.place[S.follow]; S.follow = nil; if p then scrollTo(math.max(0, p[2] - 130)) end end
   end
   if S.scrollTo then
     S.scroll:SetScrollOffset(S.scrollTo)
     S.scrollFor = S.scrollFor - 1
     if S.scrollFor <= 0 then S.scrollTo = nil end
   end
-  for _ = 1, math.min(8, #S.queue) do newTile(known[table.remove(S.queue, 1)]); S.marks = true end
+  for _ = 1, math.min(TILES_A_FRAME, #S.queue) do newTile(known[table.remove(S.queue, 1)]); S.marks = true end
   S.ready = true
   if S.marks then
     S.marks = false
@@ -1036,7 +1056,7 @@ local function tick()
       show(t.used, S.used[id]); show(t.word, S.used[id]); show(t.mark, id == S.chosen)
     end
   end
-  if now >= (S.pointed or 0) and not S.docked then S.pointed = now + .04; point() end
+  if now >= (S.pointed or 0) and not S.docked then S.pointed = now + EVERY.mouse; point() end
   fade()
 end
 

@@ -8,6 +8,8 @@ return function(MOD)
   local GEMS = 3 -- the game's number for faceted gems in the inventory
   local LIB = "/Game/AGCMC/Misc/FunctionLibraryGCMC.Default__FunctionLibraryGCMC_C"
   local BENCH = "BP_AdornmentWorkbench_C" -- what the player controls at the Jewellery Bench
+  local LIFE = 1.5 -- seconds: a mod that has not said it is alive for this long is gone
+  local DEEPEST = 40 -- no part of the screen lies in more others than this
   local TAG = "[" .. MOD .. "] "
 
   ---------------------------------------------------------------- log and safe calls
@@ -30,7 +32,7 @@ return function(MOD)
   -- what other mods can see of this one, and this one of them; "alive" is the time of the last sign of life
   local function tell(name, v) pcall(function() ModRef:SetSharedVariable(name, v) end) end
   local function ask(name) local ok, v = pcall(function() return ModRef:GetSharedVariable(name) end); return ok and v or nil end
-  local function present(mod) local t = ask(mod .. ".alive"); return type(t) == "number" and math.abs(os.clock() - t) < 1.5 end
+  local function present(mod) local t = ask(mod .. ".alive"); return type(t) == "number" and math.abs(os.clock() - t) < LIFE end
   -- Only one copy runs: should the player have it twice (say from the Workshop and by hand), the last one started does the work.
   -- Returns a function that says whether this copy is that one.
   local function onlyCopy()
@@ -45,6 +47,11 @@ return function(MOD)
   local function gemId(item) return guidText(item[ITEM_ID]) end
 
   local function srgb(c) c = math.max(0, math.min(1, c)); return c <= 0.0031308 and c * 12.92 or 1.055 * c ^ (1 / 2.4) - 0.055 end
+  -- the families of colours by their hue in degrees, each up to this one
+  local HUES = { { 10, "Red" }, { 38, "Orange" }, { 66, "Yellow" }, { 158, "Green" }, { 190, "Teal" }, { 245, "Blue" }, { 312, "Purple" }, { 345, "Pink" }, { math.huge, "Red" } }
+  local BROWN_FROM, BROWN_TO = 15, 50
+  local WHITE_BELOW, BROWN_BELOW, PINK_BELOW = .13, .35, .5 -- saturation: paler ones are white; in the hues of brown, brown; in those of red, pink
+  local LIGHT_BLUE = .35 -- a blue with more green than this
   local function family(c)
     local r, g, b = srgb(c[1]), srgb(c[2]), srgb(c[3])
     local hi, lo = math.max(r, g, b), math.min(r, g, b)
@@ -54,16 +61,12 @@ return function(MOD)
       if hi == r then h = (g - b) / d % 6 elseif hi == g then h = (b - r) / d + 2 else h = (r - g) / d + 4 end
       h = h * 60
     end
-    if s < 0.13 then return "White", h end
-    if h >= 15 and h < 50 and s < 0.35 then return "Brown", h end
-    if h >= 345 or h < 10 then return s >= 0.5 and "Red" or "Pink", h end
-    if h < 38 then return "Orange", h end
-    if h < 66 then return "Yellow", h end
-    if h < 158 then return "Green", h end
-    if h < 190 then return "Teal", h end
-    if h < 245 then return c[2] > 0.35 and "Light blue" or "Blue", h end
-    if h < 312 then return "Purple", h end
-    return "Pink", h
+    if s < WHITE_BELOW then return "White", h end
+    if h >= BROWN_FROM and h < BROWN_TO and s < BROWN_BELOW then return "Brown", h end
+    local name
+    for _, f in ipairs(HUES) do if h < f[1] then name = f[2] break end end
+    if name == "Red" and s < PINK_BELOW then name = "Pink" elseif name == "Blue" and c[2] > LIGHT_BLUE then name = "Light blue" end
+    return name, h
   end
 
   ---------------------------------------------------------------- where the player is, and what is there
@@ -82,7 +85,7 @@ return function(MOD)
   -- Is this really on the screen: the part itself and everything it lies in. veiled(w): may this one be see-through all the same?
   local function onScreen(part, veiled)
     local w = part
-    for _ = 1, 40 do
+    for _ = 1, DEEPEST do
       if not w:IsVisible() or w ~= part and w:GetRenderOpacity() < .05 and not veiled(w) then return false end
       local up = w:GetParent()
       if not alive(up) then return true end
@@ -104,7 +107,7 @@ return function(MOD)
   end
 
   return {
-    ITEM_ID = ITEM_ID, DETAILS = DETAILS, PRICE = PRICE, GEMS = GEMS, LIB = LIB,
+    ITEM_ID = ITEM_ID, DETAILS = DETAILS, PRICE = PRICE, GEMS = GEMS, LIB = LIB, DEEPEST = DEEPEST,
     log = log, once = once, alive = alive, find = find, try = try, className = className,
     tell = tell, ask = ask, present = present, onlyCopy = onlyCopy,
     guidText = guidText, gemId = gemId, family = family,

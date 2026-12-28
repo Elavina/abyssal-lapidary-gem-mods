@@ -15,6 +15,8 @@ local VERSION = "1.0.3"
 local MAX_GRAMS = 2 -- the hard limit, whatever SIZES says
 local PICKUP_TIME, HAND_PATIENCE = .8, .5 -- seconds: for a stone to show up in hand, and for the hand to be empty before it counts as put down
 local REPEAT_DELAY, REPEAT_PATIENCE = .12, 1.5 -- seconds: from placing a stone to the next, and how long to wait for the hand to be free
+local EVERY = { player = 1, bench = .05 } -- seconds between two looks at: the player, the bench
+local GRID_PATIENCE = .4 -- seconds: for GemGrid's panel to come, before the stones get a window of their own
 local SIZES = { .5, 1, 2 } -- grams
 -- the name here, the picture, and the name of the cut in the game's files, which is the same in every language
 local CUTS = { { "Round Brilliant", "round", "FacetMethod_RoundBrilliant" }, { "Princess", "princess", "FacetMethod_Princess" }, { "Marquise", "marquise", "FacetMethod_Marquise" } }
@@ -43,6 +45,7 @@ local S, broken -- S: everything about the open panel
 local ui = dofile(FOLDER .. "/Scripts/panel.lua")(game, PICTURES, function() return S end)
 local rgba, at, box, text, plain, show, say, tint = ui.rgba, ui.at, ui.box, ui.text, ui.plain, ui.show, ui.say, ui.tint
 local WHITE, GOLD, BRASS, CLEAR = ui.WHITE, ui.GOLD, ui.BRASS, ui.CLEAR
+local UNAVAILABLE = rgba(0, 0, 0, .7) -- over a cut that you own no gem of
 
 ---------------------------------------------------------------- settings (kept in this mod's folder)
 
@@ -415,7 +418,6 @@ local function draw()
   S.dirty = false
 end
 
-local MUTED = rgba(.45, .37, .27)
 local function swatchRows(page, x0, y0, w, step, bw, bh)
   local per, rows = math.floor((w + step - bw) / step), 0
   for i, m in ipairs(minerals) do
@@ -432,17 +434,17 @@ local function swatchRows(page, x0, y0, w, step, bw, bh)
   return y0 + rows * (bh + step - bw)
 end
 local function cutTile(page, n, x, y, w, h, named)
-  local b = ui.rawButton(page, ui.TILE, rgba(.05, .035, .022), ui.GLOW)
+  local b = ui.rawButton(page, ui.TILE, ui.TILE_EDGE, ui.GLOW)
   local c = ui.frame(b)
   local cy = named and 35 or h / 2
   local tints = { (ui.gemImage(c, CUTS[n][2], { 1, 1, 1 }, w / 2, cy, named and 50 or 42)), (ui.gemImage(c, CUTS[n][2] .. "-side", { 1, 1, 1 }, w - (named and 13 or 10), named and 11 or 9, named and 22 or 17)) }
   if named then
     local t = text(c, 8, WHITE, CUTS[n][1])
-    t:SetJustification(1); t:SetAutoWrapText(true)
+    t:SetJustification(ui.CENTER); t:SetAutoWrapText(true)
     at(c, t, 2, 66, w - 4, 32)
   end
-  local shade = box(c, rgba(0, 0, 0, .7), nil, 0, 0); at(c, shade, 0, 0, w, h)
-  local line = box(c, rgba(1, .9, .75, .07), GOLD, 1, 0); at(c, line, 0, 0, w, h)
+  local shade = box(c, UNAVAILABLE, nil, 0, 0); at(c, shade, 0, 0, w, h)
+  local line = box(c, ui.CHOSEN, GOLD, 1, 0); at(c, line, 0, 0, w, h)
   at(page, b, x, y, w, h)
   S.cuts[n] = ui.register({ w = b, n = n, run = act.cut, tints = tints, shade = shade, line = line })
 end
@@ -450,36 +452,37 @@ local function sizeButton(page, n, x, y, w, h)
   local g = SIZES[n]
   local b = ui.wordButton(page, x, y, w, h, (g < 1 and "0.5" or string.format("%d", g)) .. " g", act.size, 10)
   b.n = n
-  b.line = box(page, rgba(1, .9, .75, .07), GOLD, 1, 0); at(page, b.line, x, y, w, h)
+  b.line = box(page, ui.CHOSEN, GOLD, 1, 0); at(page, b.line, x, y, w, h)
   S.sizes[n] = b
 end
 
 -- in GemGrid's panel, which gives the room, the frame and the title
 local function buildDocked(page, w)
   local x, y = 2, 2
+  local narrow = w < 420
+  local cutsW = #CUTS * (ui.TILE_W + ui.GAP)
   at(page, text(page, 11, WHITE, "Colour"), x, y, 90, 22)
-  local step = w < 420 and 28 or 32
+  local step = narrow and 28 or 32
   y = swatchRows(page, x + 2, y + 28, w - 4, step, step - 7, 20) + 12
-  at(page, box(page, rgba(.12, .075, .043)), x, y, w - 4, 1); y = y + 6
+  at(page, box(page, ui.RULE), x, y, w - 4, 1); y = y + 6
   at(page, text(page, 11, WHITE, "Cut"), x, y, 90, 22)
-  local side = math.min(150, w - 3 * 97 - 12)
-  at(page, text(page, 11, WHITE, "Size"), x + 3 * 97 + 6, y, 90, 22); y = y + 28
-  for n = 1, #CUTS do cutTile(page, n, x + (n - 1) * 97, y, 92, 100, true) end
-  for n = 1, #SIZES do sizeButton(page, n, x + 3 * 97 + 6, y + (n - 1) * 35, side, 30) end
-  y = y + 116
-  at(page, box(page, rgba(.12, .075, .043)), x, y, w - 4, 1); y = y + 14
+  local side = math.min(150, w - cutsW - 12)
+  at(page, text(page, 11, WHITE, "Size"), x + cutsW + 6, y, 90, 22); y = y + 28
+  for n = 1, #CUTS do cutTile(page, n, x + (n - 1) * (ui.TILE_W + ui.GAP), y, ui.TILE_W, ui.TILE_H, true) end
+  for n = 1, #SIZES do sizeButton(page, n, x + cutsW + 6, y + (n - 1) * 35, side, 30) end
+  y = y + ui.TILE_H + 16
+  at(page, box(page, ui.RULE), x, y, w - 4, 1); y = y + 14
   local half = math.min(330, w * .62)
   ui.wordButton(page, x, y, half, 36, "Pick up a stone", act.pick, 12)
-  S.again = ui.wordButton(page, x + half + 8, y, math.min(190, w - half - 14), 36, "", act.again, w < 420 and 8 or 10)
+  S.again = ui.wordButton(page, x + half + 8, y, math.min(190, w - half - 14), 36, "", act.again, narrow and 8 or 10)
   y = y + 46
-  S.info = text(page, 10, MUTED, "")
+  S.info = text(page, 10, ui.MUTED, "")
   S.info:SetAutoWrapText(true)
   at(page, S.info, x, y, w - 6, 44)
 end
 -- a window of its own
 local function buildOwn(page, w, h)
-  local bronze = rgba(.42, .27, .16)
-  plain(page, "ui-line", 0, 0, w, 2, bronze); plain(page, "ui-line", 0, h - 2, w, 2, bronze); plain(page, "ui-diamond", w / 2 - 9, -10, 18, 18, bronze)
+  plain(page, "ui-line", 0, 0, w, 2, ui.BRONZE); plain(page, "ui-line", 0, h - 2, w, 2, ui.BRONZE); plain(page, "ui-diamond", w / 2 - 9, -10, 18, 18, ui.BRONZE)
   at(page, text(page, 12, GOLD, "Paste stones"), 12, 8, 200, 24)
   ui.wordButton(page, w - 72, 9, 60, 21, "Close", function() act.open(false) end, 8)
   swatchRows(page, 12, 38, w - 24, 25, 20, 17)
@@ -487,8 +490,8 @@ local function buildOwn(page, w, h)
   for n = 1, #SIZES do sizeButton(page, n, 220 + (n - 1) * 57, 112, 52, 27) end
   S.again = ui.wordButton(page, 220, 146, 166, 28, "", act.again, 9)
   ui.wordButton(page, 11, 182, w - 22, 27, "Pick up a stone", act.pick, 10)
-  S.info = text(page, 9, MUTED, "")
-  S.info:SetTextOverflowPolicy(1); S.info:SetClipping(1)
+  S.info = text(page, 9, ui.MUTED, "")
+  ui.oneLine(S.info)
   at(page, S.info, 12, h - 24, w - 24, 18)
 end
 
@@ -548,7 +551,7 @@ local function tick()
   if not alive(pc_) then
     pc_ = nil
     if now < nextPc then return end
-    nextPc = now + 1
+    nextPc = now + EVERY.player
     local pc = FindFirstOf("BP_GCMCPlayerController_C")
     if not alive(pc) then return end
     pc_, nextPc = pc, 0
@@ -563,7 +566,7 @@ local function tick()
   local where = dock()
   if S and S.where and where and where ~= true and S.alpha ~= where.alpha then S.alpha = where.alpha; S.panel:SetRenderOpacity(where.alpha) end
   if now < nextPc then return end
-  nextPc = now + .05
+  nextPc = now + EVERY.bench
   local bench, pawn = findBench()
   if not bench then
     if H.held or pending or models then drop() end
@@ -578,7 +581,7 @@ local function tick()
   game.tell("MeleeStones.busy", (H.held or H.repeatAt) and true or false)
   -- GemGrid's panel takes a moment to come: no window of its own in the meantime
   if not here then gone = now; close() return end
-  if where == nil and now - gone < .4 then return end
+  if where == nil and now - gone < GRID_PATIENCE then return end
   if where == false then close() return end
   if S and ((S.where ~= nil) ~= (where ~= nil) or where and (S.where.w ~= where.w or S.where.x ~= where.x or S.where.y ~= where.y or S.where.k ~= where.k or S.where.born ~= where.born)) then close() end
   if not S then open(bench, where) end
