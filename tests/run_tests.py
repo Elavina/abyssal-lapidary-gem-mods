@@ -76,6 +76,9 @@ def run(test: Path, mods: list[str], before: str, shared: tuple[str, int], body:
             error = call(code)
         except LuaError as e:
             error = str(e)
+        if error is not None:
+            crash = next((s.strip() for s in (lua.globals().LOG or {}).values() if "ERROR" in s), "")
+            error = error if crash in error else f"{error}\n{crash}"
         del call, lua  # closes files a test left open; Windows cannot delete open files
     if error is None:
         return None

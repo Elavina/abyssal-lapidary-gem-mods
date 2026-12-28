@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
 APP = "3797790"  # Abyssal Lapidary
+SHARED = ("game.lua", "panel.lua")  # go from shared/ into every mod
 # What the mods and the player leave in a mod's folder. None of it belongs into a release.
 LEFT_BY_USE = ("settings.txt", "lent.txt", "enabled.txt", "icons/cut-*")
 
@@ -24,8 +25,10 @@ def files_of(name: str) -> dict[Path, Path]:
     folder = ROOT / "mods" / name
     own = [f for f in folder.rglob("*") if f.is_file() and not any(f.relative_to(folder).match(p) for p in LEFT_BY_USE)]
     files = {f.relative_to(ROOT / "mods"): f for f in own}
-    files |= {Path(name, "Scripts", f.name): f for f in (ROOT / "shared").glob("*.lua")}
-    return dict(sorted(files.items()))
+    shared = {Path(name, "Scripts", s): ROOT / "shared" / s for s in SHARED}
+    for place in files.keys() & shared.keys():
+        raise SystemExit(f"mods/{place.as_posix()} would clash with the file of that name in shared/")
+    return dict(sorted((files | shared).items()))
 
 
 def install(name: str, mods: Path) -> None:
@@ -73,6 +76,7 @@ def workshop(name: str, version: str, item: dict) -> Path:
         "description": description,
         "changenote": f"{version}\n{note}".replace('"', "'"),
     }
+    # SteamCMD knows no escapes in a .vdf file: a backslash is just a backslash, and there is no way to write a "
     for key, value in fields.items():
         if '"' in value:
             raise SystemExit(f'{name}: SteamCMD cannot read a " in "{key}"')
