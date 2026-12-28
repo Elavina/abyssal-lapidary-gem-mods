@@ -91,12 +91,18 @@ end
 ---------------------------------------------------------------- what is known about each gem (plain Lua, no game objects)
 
 local GRADES = { "Crude", "Ordinary", "Fine", "Superb", "Perfect", "Exquisite" }
-local gradeColor =
-  { { 0.20, 0.20, 0.20 }, { 0.30, 0.32, 0.28 }, { 0.03, 0.20, 0.55 }, { 0.28, 0.04, 0.60 }, { 0.75, 0.55, 0.02 }, {
+local gradeColor = {
+  { 0.20, 0.20, 0.20 },
+  { 0.30, 0.32, 0.28 },
+  { 0.03, 0.20, 0.55 },
+  { 0.28, 0.04, 0.60 },
+  { 0.75, 0.55, 0.02 },
+  {
     0.70,
     0.02,
     0.02,
-  } }
+  },
+}
 local FAMILIES = { -- order on the screen, and the colour of the button (linear)
   { "Red", 1, 0.01, 0.015 },
   { "Pink", 0.95, 0.33, 0.55 },
@@ -124,7 +130,8 @@ end
 
 local NEUTRAL = "ui-gem" -- shown until the picture of a cut is ready
 local PARTS = { "-side-lines", "-side", "-lines", "" } -- the files of a picture
-local drawer = dofile(FOLDER .. "/Scripts/drawer.lua")
+local drawer =
+  dofile(FOLDER .. "/Scripts/drawer.lua")(dofile(FOLDER .. "/Scripts/png.lua"), dofile(FOLDER .. "/Scripts/shape.lua"))
 local lengths = {} -- by picture: the longer side of such a gem if its volume were 1, or false while it is not drawn
 local function fileOf(cut)
   return "cut-" .. cut:gsub("[^%w]", function(c)

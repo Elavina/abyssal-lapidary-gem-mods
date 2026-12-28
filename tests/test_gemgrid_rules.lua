@@ -2,7 +2,7 @@
 -- mods: GemGrid
 ---- shared
 local BOW_TIE = "Perfect Musgravite Fancy Bow-Tie Cut" -- the cut Bow-Tie, whose files are called cut-Bow2dTie
-local VERSION = dofile(MODS .. "GemGrid/Scripts/drawer.lua").VERSION
+local VERSION = dofile(MODS .. "GemGrid/Scripts/drawer.lua")().VERSION
 local function picture_of(text)
   return pictures(tile(text))[1]
 end
