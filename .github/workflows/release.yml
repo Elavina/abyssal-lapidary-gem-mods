@@ -112,12 +112,13 @@ jobs:
             +workshop_build_item "$PWD/dist/workshop/$mod/$mod.vdf" +quit < /dev/null 2>&1 | tee "$HOME/output.txt" || true
           echo # it does not end its last line, and ::error:: has to start one
           output=$(sed 's/\x1b\[[0-9;]*m//g' "$HOME/output.txt")
-          if grep -qF 'Committing update...Success.' <<< "$output"; then
+          # Other lines can come between the two.
+          if [[ $output == *'Committing update...'*'Success.'* && $output != *'ERROR!'* ]]; then
             exit 0
-          elif grep -qF 'Preparing update...' <<< "$output"; then
-            echo "::error::Steam accepted the login but not the upload of $TAG. The reason is in the output above."
+          elif [[ $output == *'Preparing update...'* || $output == *'build config file'* ]]; then
+            echo "::error::Steam accepted the login, but the upload of $TAG failed. The reason is in the output above."
           else
-            echo "::error::SteamCMD could not log in. Unless the output above shows a network problem: $renew"
+            echo "::error::SteamCMD could not log in. Unless the output above shows a network problem, check that STEAM_USERNAME is the name you sign in to Steam with, or $renew"
           fi
           exit 1
 
