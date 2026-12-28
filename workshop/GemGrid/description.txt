@@ -32,4 +32,4 @@ GemGrid only changes what you see. It writes nothing to your save, so you can re
 [*]Something wrong? Please leave a comment with your screen size, the game's language and the lines with [GemGrid] from GCMC/Binaries/Win64/ue4ss/UE4SS.log.
 [/list]
 
-By Elavina, written with the help of AI (Claude). Free and open source under the MIT License; parts of the panel code come from abyssal-lapidary-mods (MIT). Unofficial, not connected with Light Worm or XD.
+By Elavina, written with the help of AI (Claude). Free and open source under the MIT License, with the code on [url=https://github.com/Elavina/abyssal-lapidary-gem-mods]GitHub[/url]: fixes and forks are welcome. Parts of the panel code come from abyssal-lapidary-mods (MIT). Unofficial, not connected with Light Worm or XD.
