@@ -5,16 +5,14 @@ From a full review of the code on 28 December 2026. The bugs it found are fixed 
 Limits that any change has to respect:
 - `mods/` is exactly what gets installed, and each mod is installed without the other.
 - Some players run the mods through WorkshopLoader, which loads every `Scripts/main.lua` into one shared Lua state. So: no global names, and no `require`. Load other files with `dofile(FOLDER .. "/Scripts/name.lua")`, each returning a table or function.
-- Lua allows 200 local names at the top of a file. GemGrid is at about 158.
+- Lua allows 200 local names at the top of a file. GemGrid is at about 125.
 
-## 2. Share the common parts
-About 31% of MeleeStones and 21% of GemGrid are identical blocks. Aim for `main.lua` (start and loop), `config.lua`, `game.lua` (names and lookups in the game), `panel.lua` (widgets), and the feature itself. `game.lua` and `panel.lua` are the same file in both mods, with a test that fails when they differ.
-
-Not the same yet, so to be settled on the way:
-- Is a gem in hand: `heldSigns` and `hold` in GemGrid, `signs` and `watch` in MeleeStones. MeleeStones also looks at the gems that are in the piece.
-- Is it on the screen: only GemGrid's `onScreen` looks at WidgetSwitcher pages.
-- White is the last colour in GemGrid and the first in MeleeStones.
+## 2. Share the common parts: what is left
+`game.lua` and `panel.lua` hold what both mods have in common. Left as it was:
+- What becomes of the thing in hand: only the signs of it are shared (`heldSigns`). `hold` in GemGrid decides how wide the panel is, `watch` in MeleeStones whether a stone was placed; one function for both would not be simpler.
+- White is the last colour in GemGrid and the first in MeleeStones: for the owner to decide.
 - MeleeStones' `stock` still goes by the English name of a gem when its shape does not say which cut it is.
+- Loading and saving `settings.txt` is nearly the same in both; best shared together with `config.lua` (step 3).
 
 ## 3. Name the magic values, in `config.lua`
 Most needed first: all times and delays; the preview shift (620, 372) and the panel margin (34); the tile step (97) in MeleeStones; the offsets of the tab that GemGrid gives to MeleeStones (12, 46, 30, 56); one palette instead of 41 `rgba(...)` in the code; text height (1.95); the hue limits of the colour families; UMG's numbers for alignment and overflow. Fine as they are: the names with long GUIDs at the top, `GEMS = 3`, `PLACES`, positions that are used once.

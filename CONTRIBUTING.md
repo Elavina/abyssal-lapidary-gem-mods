@@ -9,8 +9,16 @@
 | `workshop/` | Text and picture of each Workshop page |
 | `tools/build.py` | Packs the mods for release |
 
-`mods/GemGrid/Scripts/main.lua` is the grid, `drawer.lua` draws pictures of cuts it has not seen before.
-`mods/MeleeStones/Scripts/main.lua` is the paste stones. The two talk only through UE4SS shared variables (`GemGrid.*`, `MeleeStones.*`), so that each works without the other.
+In each mod's `Scripts` folder:
+
+| File | What it holds |
+|---|---|
+| `main.lua` | The feature itself, its start and its loop |
+| `game.lua` | Names and lookups in the game, safe calls, the log, shared variables. The same file in both mods |
+| `panel.lua` | The widgets. The same file in both mods |
+| `drawer.lua` | GemGrid only: draws pictures of cuts it has not seen before |
+
+Each mod is installed without the other, so both have a copy of the two shared files. Edit one, copy it to the other mod, and try both; a test fails when they differ. `main.lua` loads them with `dofile` and passes in what is its own, such as its name. The two mods talk only through UE4SS shared variables (`GemGrid.*`, `MeleeStones.*`), so that each works without the other.
 
 ## Trying a change
 
