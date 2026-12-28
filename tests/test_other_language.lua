@@ -6,7 +6,7 @@ for _,g in ipairs(GEMS) do g.keep=g.full; end
 methods()
 for i,g in ipairs(GEMS) do g.full='极佳 矿'..i..' 切法' end
 ---- test: paste stones and pictures
-expect_log('no picture of the cut') -- one gem in the stand-in has no shape
+game_cuts('RoundBrilliant','Princess','DoubleCrown_Marquise','Heart')
 local D='Details_16_08FF735E42DE547762A391ADC75E158A'; local I='GUID_44_CF0465C64EEA089B43C7A499DA43F817'
 local win0=widget('VerticalBox'); bench.Window_ItemList=win0; win0:AddChildToVerticalBox(left); win0.parent=ec
 phan=widget('SizeBox'); phan.vis=1; bench.SizeBox_CompPhantom=phan; bench.GemSortControls_0=widget('SizeBox'); pawn.CurrentJewelryCompPhantom=null; bench.DockedGemGuids={}; bench.SelectedGemGuid={A=0,B=0,C=0,D=0}
@@ -28,6 +28,6 @@ local ps=paste().slot; assert(ps.x==52 and ps.y==418)
 press(label('Keep placing: off') or label('Keep placing: on')); run(4); if label('Keep placing: off') then press(label('Keep placing: off')) end; run(4); assert(label('Keep placing: on')); on(paste().kids[1]); press(label('Pick up a stone')); run(10); on(nil); UNDER=RING; run(30); assert(math.abs(grid().op-.25)<.01 and math.abs(paste().op-.25)<.03,'both see-through'); 
 for k=1,8 do local h=HAND; place(); for z=1,40 do run(1); if z==25 then assert(pawn.CurrentJewelryCompPhantom~=null and not pawn.CurrentJewelryCompPhantom.dying,'THE NEXT STONE IS NOT SHOWN') end assert(grid().w==514 and grid().op<.3 and paste() and paste().op<.3,'popped at stone '..k..' '..grid().op) end; assert(HAND~=h,'next one') end
 drop_(); run(130); assert(grid().op==1 and #INV==106,'put down')
-press(label('Faceted gems')); run(10); local seen={}; walk(root(),function(w) if w.tex then seen[w.tex:match('[^/]+$')]=true end end,0,0,true); for _,x in ipairs{'round.png','princess.png','marquise2.png','heart.png'} do assert(seen[x],'no picture '..x) end; local n=0; for k in pairs(seen) do if k:find('^cut%-') then n=n+1 end end; assert(n==0,'known cuts were drawn again '..n)
+press(label('Faceted gems')); run(10); local seen={}; walk(root(),function(w) if w.tex then seen[w.tex:match('[^/]+$')]=true end end,0,0,true); for _,x in ipairs{'cut-RoundBrilliant.png','cut-Princess.png','cut-DoubleCrown5fMarquise.png','cut-Heart.png'} do assert(seen[x],'no picture '..x) end;
 
 for _,l in ipairs(LOG) do assert(not l:find('ERROR') and not l:find('NULL'),l) end

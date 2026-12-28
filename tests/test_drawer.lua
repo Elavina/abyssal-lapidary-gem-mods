@@ -1,21 +1,29 @@
 -- drawer.lua: pictures of a cut from its shape
 -- mods: GemGrid
----- test: a heart looks as it did
--- The pictures in icons/ were drawn by the same code from this shape. If you change the drawing on purpose, replace them.
+---- shared
 local drawer = dofile(MODS .. 'GemGrid/Scripts/drawer.lua')
-local corners, triangles = dofile(FIXTURES .. 'heart.lua')
-local job = coroutine.create(function() return drawer.draw(corners, triangles, MODS .. 'new') end)
-while coroutine.status(job) ~= 'dead' do assert(coroutine.resume(job)) end
-for _, part in ipairs({ '', '-lines', '-side', '-side-lines' }) do
-  local was, is = assert(io.open(MODS .. 'GemGrid/icons/heart' .. part .. '.png', 'rb')), assert(io.open(MODS .. 'new' .. part .. '.png', 'rb'))
-  assert(was:read('a') == is:read('a'), 'heart' .. part .. '.png is different')
-  was:close(); is:close()
+local function draw(corners, triangles)
+  local job, ok, pictures, long = coroutine.create(drawer.draw), nil, nil, nil
+  repeat ok, pictures, long = coroutine.resume(job, corners, triangles); assert(ok, pictures) until coroutine.status(job) == 'dead'
+  return pictures, long
 end
 
----- test: big and small gems of one cut have the same size in the notes
-at_the_bench()
-add_gem('Perfect Musgravite Fancy Bow-Tie Cut', 901, true) -- GEMS[1] weighs 66.559 g
-run(200)
-local f = assert(io.open(MODS .. 'GemGrid/icons/cut-Bow2dTie.txt'))
-local long = tonumber(f:read('l')); f:close()
-assert(long > .8 and long < 2.2, 'the longer side of a gem of one gram: ' .. long)
+---- test: a heart looks as it did
+-- If you change the drawing on purpose, replace the pictures in fixtures/ and raise VERSION in drawer.lua.
+local pictures = draw(dofile(FIXTURES .. 'heart.lua'))
+for _, part in ipairs({ '', '-lines', '-side', '-side-lines' }) do
+  local f = assert(io.open(FIXTURES .. 'heart' .. part .. '.png', 'rb'))
+  assert(f:read('a') == pictures[part], 'heart' .. part .. '.png is different')
+  f:close()
+end
+
+---- test: the length is that of a gem with the volume 1
+local function block(x, y, z)
+  local corners = {}
+  for i = 0, 7 do corners[i + 1] = { (i & 1) * x, (i >> 1 & 1) * y, (i >> 2) * z } end
+  return corners, { 0,2,1, 1,2,3, 4,5,6, 5,7,6, 0,1,4, 1,5,4, 2,6,3, 3,6,7, 0,4,2, 2,4,6, 1,3,5, 3,7,5 }
+end
+for _, b in ipairs({ { 1, 1, 1, 1 }, { 3, 3, 3, 1 }, { 1, 8, 1, 4 }, { 16, 2, 2, 4 } }) do
+  local _, long = draw(block(b[1], b[2], b[3]))
+  assert(math.abs(long - b[4]) < 1e-6, long)
+end

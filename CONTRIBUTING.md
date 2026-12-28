@@ -18,7 +18,7 @@ An installed mod has these in its `Scripts` folder:
 | `main.lua` | The feature itself, its start and its loop |
 | `game.lua` | Names and lookups in the game, safe calls, the log, shared variables. From `shared/` |
 | `panel.lua` | The widgets. From `shared/` |
-| `drawer.lua` | GemGrid only: draws pictures of cuts it has not seen before |
+| `drawer.lua` | GemGrid only: draws the pictures of cuts |
 
 Each mod is installed without the other, so `tools/build.py` gives both a copy of the shared files. A change in `shared/` changes both mods: try both. `main.lua` loads them with `dofile` and passes in what is its own, such as its name. The two mods talk only through UE4SS shared variables (`GemGrid.*`, `MeleeStones.*`), so that each works without the other.
 
@@ -45,6 +45,8 @@ The tests do not need the game, but they only know what the stand-in knows. Plea
 ## After a game update
 
 Something the mods look for was probably renamed. Start with the errors in `UE4SS.log`. An object dump (Ctrl+J with the UE4SS keybinds mod on) lists every class, property and function the game has, to compare with the names in the code.
+
+New cuts need no work: GemGrid asks the game for its list of cuts and draws each one from the shape in the game's files (`FacetReferenceMesh`), into `icons/cut-*` on the player's PC. When no cut gets a picture any more and all gems are plain discs, look at `nextCut` and `shapeOf` in its `main.lua`.
 
 ## What is still to be cleaned up
 

@@ -9,7 +9,7 @@ Jewellery Bench, gem case and inventory, auction lots, and commissions.
 [*]Group by colour or cut; sort by weight, quality or price; show only small stones
 [*]Drag the right edge to make the panel wider or narrower
 [*]While you carry a gem, the panel shrinks and turns see-through, so you can see your piece
-[*]Cuts it does not know yet get a picture drawn from your own gem
+[*]Every cut in the game has its picture, also cuts that a game update adds: the mod draws them from the game's own shapes, in the first seconds after you install it
 [*]The game's own list is always one click away
 [/list]
 Making pave? [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3864390352]MeleeStones[/url] adds small free paste stones as a tab in this panel.
