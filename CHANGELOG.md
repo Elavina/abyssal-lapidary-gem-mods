@@ -1,6 +1,6 @@
 # Changelog
 
-## GemGrid Unreleased
+## GemGrid 1.0.5
 - All cuts have a picture, also those that a game update adds. The mod draws them on your PC from the shapes in the game's files, once, in the first seconds of play. Until then gems are shown as plain discs.
 - The size of a gem on its tile comes from the shape of its cut.
 - The mod is much smaller, as it brings no pictures of cuts with it.
