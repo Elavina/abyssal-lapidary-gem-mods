@@ -1,0 +1,31 @@
+Tiny accent stones for pave work, without cutting dozens of gems by hand. Choose a colour, a cut and a size, and place as many as you like.
+
+[h2]What it does[/h2]
+[list]
+[*]Round Brilliant, Princess and Marquise, in 0.5 g, 1 g and 2 g
+[*]Every mineral you own a faceted gem of, plus Diamond, Ruby, Sapphire and Emerald
+[*]Keep placing: the next stone is in your hand as soon as you have placed one
+[*]They are the game's own paste (imitation) stones, so they are free, have no gem power and are worth nothing by themselves
+[*]You need one faceted gem of a cut to use that cut. It is only copied, never used up
+[/list]
+With [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3864389930]GemGrid[/url] installed, the stones are a tab in its panel. Without it, they have a small window of their own at the Jewellery Bench.
+
+[h2]Installing[/h2]
+The game itself only loads jewellery designs from the Workshop, so subscribing alone does not install a mod. Either:
+[list]
+[*]use [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3860996238]Abyssal Lapidary Mods Manager[/url], which imports subscribed mods with one click and brings UE4SS along, or
+[*]install UE4SS 4.0.0 yourself and copy the folder ue4ss/Mods/MeleeStones of this item into GCMC/Binaries/Win64/ue4ss/Mods. Put an empty file called enabled.txt into it.
+[/list]
+Restart the game afterwards.
+
+[h2]Your save[/h2]
+The stones are stored as ordinary paste stones, the same kind the game makes for designs, and nothing in the save refers to the mod. Jewellery made with them should stay as it is if you remove the mod. Put down any stone you are carrying before you save and quit for the last time. Otherwise one worthless paste stone can be left in your inventory. As with any mod, back up your saves first.
+
+[h2]Good to know[/h2]
+[list]
+[*]Made for game version 1.0.7. A game update can break it until I update the mod. If the game misbehaves after a patch, switch your mods off first.
+[*]So far it has been played on one PC, in English at 4K. Other languages and screen sizes should work but are little tested. The mod's own buttons are in English.
+[*]Something wrong? Please leave a comment with your screen size, the game's language and the lines with [MeleeStones] from GCMC/Binaries/Win64/ue4ss/UE4SS.log.
+[/list]
+
+By Elavina, written with the help of AI (Claude). Free and open source under the MIT License; parts of the panel code come from abyssal-lapidary-mods (MIT). Unofficial, not connected with Light Worm or XD.

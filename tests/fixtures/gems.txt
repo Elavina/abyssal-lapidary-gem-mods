@@ -1,0 +1,147 @@
+gem|Perfect Musgravite Mosaic Cut|Musgravite|5|66.559007|SSS|7CB932E22E731F3E
+gem|Perfect Serendibite Round Brilliant Cut|Serendibite|5|43.482168|SSS|E7279B803075A1D2
+gem|Perfect Red Diamond Double-sided Round Brilliant Cut|RedDiamond|5|29.535949|SSS|7E898976010DA222
+gem|Exquisite Jeremejevite Asscher Cut|Jeremejevite|6|30.950696|SSS|AD2BE362DA8D3DA5
+gem|Superb Pigeon’s Blood Ruby Pear Cut|PigeonBloodRuby|4|41.797477|SSS|8CCD107F6B5B0311
+gem|Perfect Musgravite Emerald Cut III|Musgravite|5|84.410313|SSS|182CBD12A6E2860C
+gem|Superb Red Diamond Round Brilliant Cut|RedDiamond|4|28.930728|SSS|6D254EEC21374ADB
+gem|Fine Red Diamond Round Brilliant Cut|RedDiamond|3|37.075496|SSS|8196AE3215656684
+gem|Perfect Poudretteite Cushion Brilliant Cut|Poudretteite|5|24.141329|SSS|350A9BFAF6259F65
+gem|Fine Red Diamond Double Marquise Cut|RedDiamond|3|48.19337|SSS|237C610666E78360
+gem|Perfect Red Diamond Double-ring Cut|RedDiamond|5|29.113662|SSS|8B7A7ABD4A29AE3B
+gem|Superb Padparadscha Peruzzi Cut|Padparadscha|4|45.968741|SSS|0E94348AE01F7417
+gem|Perfect Orange Diamond Princess Cut|OrangeDiamond|5|38.148288|SSS|C9A20C25CCD9E96A
+gem|Perfect Pigeon’s Blood Ruby Double-sided Trillion Brilliant Cut|PigeonBloodRuby|5|32.842887|SSS|A63AD7FF8D75C77C
+gem|Perfect Cobalt Spinel Emerald Cut III|CobaltSpinel|5|59.100697|SSS|FCBDBC850ECF9F5E
+gem|Ordinary Pigeon’s Blood Ruby Round Brilliant Cut|PigeonBloodRuby|2|37.075496|SSS|C1182FD1EB6C92AA
+gem|Perfect Musgravite Radiant Cut|Musgravite|5|47.224698|SSS|F990106D2AD9EFE7
+gem|Superb Orange Diamond Emerald Cut III|OrangeDiamond|4|44.165374|SSS|A1546CF1C418A3A8
+gem|Fine Lead King's Tear Round Brilliant Cut|LeadenKingsTear|3|43.495617|SSS|3DEA5A8D52F9D25E
+gem|Perfect Poudretteite Round Brilliant Cut|Poudretteite|5|13.95541|SSS|00A499D124FFF0C1
+gem|Superb Red Diamond Round Brilliant Cut|RedDiamond|4|28.930728|SSS|78F31C881232BED0
+gem|Superb Blue Diamond Emerald Cut III|BlueDiamond|4|83.589068|SSS|11E1DD81DBB390C4
+gem|Perfect Jeremejevite Cushion Brilliant Cut|Jeremejevite|5|26.866571|SSS|97A4253C3030D9E4
+gem|Perfect Poudretteite Asscher Cut|Poudretteite|5|11.67173|SSS|5EB25716115F0BFD
+gem|Fine Red Nostalgite Round Brilliant Cut|RedReturnscape|3|28.930728|SSS|D9B1DE70249C8333
+gem|Exquisite Red Diamond Asscher Cut|RedDiamond|6|9.657509|SSS|08FDB76F293ED7E2
+gem|Superb Pigeon’s Blood Ruby Round Rose Cut|PigeonBloodRuby|4|24.114249|S|37F8EE7B50C37192
+gem|Fine Red Diamond Asscher Cut|RedDiamond|3|29.852304|SSS|14660D4E81160E26
+gem|Perfect Pigeon’s Blood Ruby Princess Cut|PigeonBloodRuby|5|12.79177|SSS|F2AF252A7C54C897
+gem|Superb Padparadscha Peruzzi Cut|Padparadscha|4|28.969505|SSS|51F4DC45E2A31C2D
+gem|Superb Cobalt Spinel Double Marquise Cut|CobaltSpinel|4|47.650795|SSS|BE3EE2BEADB8DC4D
+gem|Perfect Red Diamond Oval Cut|RedDiamond|5|8.625897|SSS|C384B41C34AD39D0
+gem|Perfect Jeremejevite Trillion Brilliant Cut|Jeremejevite|5|22.462292|SSS|3391E9672599F681
+gem|Fine Blue Diamond Pear Cut|BlueDiamond|3|42.127243|SSS|A7295C4B66592D85
+gem|Superb Pigeon’s Blood Ruby Asscher Cut|PigeonBloodRuby|4|23.275463|SSS|07564E3D352B1F4B
+gem|Perfect Poudretteite Round Brilliant Cut|Poudretteite|5|13.95541|SSS|0264F152ABEE4BE8
+gem|Perfect Poudretteite Round Brilliant Cut|Poudretteite|5|13.95541|SSS|0DA1868AA2AFFC42
+gem|Perfect Poudretteite Round Brilliant Cut|Poudretteite|5|13.95541|SSS|2B875A1A85D02722
+gem|Fine Padparadscha Asscher Cut|Padparadscha|3|28.62831|SSS|BC89DEF8D79AF701
+gem|Superb Blue Diamond Double Marquise Cut|BlueDiamond|4|47.995612|SSS|94506F5024B9CE64
+gem|Perfect Cobalt Spinel Double-sided Trillion Brilliant Cut|CobaltSpinel|5|30.923437|SSS|0CB28A6E1A3C167D
+gem|Exquisite Orange Diamond Pear Cut|OrangeDiamond|6|7.630803|SSS|0B1EB96F1C9899E5
+gem|Exquisite Green Diamond Pear Cut|GreenDiamond|6|9.675526|SSS|168EF24D7DCF9B59
+gem|Perfect Pigeon’s Blood Ruby Asscher Cut|PigeonBloodRuby|5|11.67173|SSS|57F6CFED9697536F
+gem|Perfect Taaffeite Asscher Cut|Taaffeite|5|8.604324|SSS|34B89B09AE8D2112
+gem|Superb Musgravite Princess Cut|Musgravite|4|12.788716|SSS|6C07FFD0EE04735D
+gem|Perfect Benitoite Round Brilliant Cut|BlueBenitoite|5|37.075496|SSS|F13D14D9653B2363
+gem|Perfect Cornflower Sapphire Peruzzi Cut|CornflowerSapphire|5|11.187193|SSS|9E0FC254981E669B
+gem|Perfect Cornflower Sapphire Peruzzi Cut|CornflowerSapphire|5|11.187193|SSS|D2D6ECD57E299AD0
+gem|Perfect Cornflower Sapphire Peruzzi Cut|CornflowerSapphire|5|11.187193|SSS|7022E42D9054E91D
+gem|Exquisite Orange Diamond Peruzzi Cut|OrangeDiamond|6|5.233565|SSS|6AB3A30854CB3689
+gem|Perfect Lead King's Tear Arrowhead Cut|LeadenKingsTear|5|6.622533|SSS|389154B4AF14E6D2
+gem|Perfect Green Diamond Princess Cut|GreenDiamond|5|12.788716|SSS|94E89D36F2290ADC
+gem|Superb Pink Diamond Pear Cut|PinkDiamond|4|23.720317|SSS|9E922F05298ED3C9
+gem|Superb Gold's Dream Emerald Cut III|DreamOfGold|4|7.276969|SSS|47779768B352672E
+gem|Exquisite Green Diamond Double-sided Round Brilliant Cut|GreenDiamond|6|5.608877|SSS|BCBF22183539E986
+gem|Perfect Cobalt Spinel Marquise Cut|CobaltSpinel|5|7.843004|SSS|F332291A737F422B
+gem|Perfect Green Diamond Round Brilliant Cut|GreenDiamond|5|9.541572|SSS|A8BA995B9ABFB820
+gem|Perfect Hauyne Round Brilliant Cut|Hauyne|5|10.092399|SSS|375DFDEB95A7FA30
+gem|Exquisite Demantoid Peruzzi Cut|Demantoid|6|5.217896|SSS|00426B3152C99FB7
+gem|Superb Pre-Epoch Corundum Heart Cut|EpochCorundum|4|76.935747|SSS|D3B33180CA2B37FB
+gem|Perfect Demantoid Pear Cut|Demantoid|5|9.675526|SSS|4C18668AB339CEFA
+gem|Perfect Green Diamond Pear Cut|GreenDiamond|5|7.630803|SSS|46E94A2482E9B6D7
+gem|Fine Grandidierite Peruzzi Cut|Grandidierite|3|11.187193|SSS|A41021CE2857975F
+gem|Superb Grandidierite Round Brilliant Cut|Grandidierite|4|8.698738|SSS|5F694A0778FF8990
+gem|Ordinary Pre-Epoch Corundum Double-sided Trillion Brilliant Cut|EpochCorundum|2|105.850904|SSS|46356F0E65BF8E8D
+gem|Exquisite Ruby Pear Cut|Ruby|6|9.675526|SSS|42940168DC8D87FB
+gem|Perfect Kelvinite Round Brilliant Cut|Kelvinite|5|8.698765|SSS|46A7F4AB927D1367
+gem|Perfect Phosphophyllite Round Brilliant Cut|Phosphophyllite|5|8.698765|SSS|822EDAF20CEC844D
+gem|Perfect Phosphophyllite Asscher Cut|Phosphophyllite|5|8.604324|SSS|CFB57DBE71D11021
+gem|Superb Blue Diamond Oval Rose Cut|BlueDiamond|4|9.217075|S|A57F0143BFA9900A
+gem|Superb Phenakite Pear Cut|Phenakite|4|9.675526|SSS|15576D8AA7DC9ABC
+gem|Fine Third City Gilt Eight-Pointed Star Cut|ThirdCityGilt|3|35.266699|SSS|9C3C92140FA3F9CB
+gem|Superb Diamond Pear Cut|Diamond|4|9.675526|SSS|615F9A02CAA64C3C
+gem|Superb Diamond Pear Cut|Diamond|4|9.675526|SSS|D97AB043BC7A2AB9
+gem|Superb Diamond Pear Cut|Diamond|4|9.675526|SSS|C02AF1F8E4CEA17F
+gem|Fine Morganite Double-sided Round Brilliant Cut|Morganite|3|32.729508|SSS|56E2487D7FE420C9
+gem|Perfect Sapphire Pear Cut|Sapphire|5|9.675526|SSS|4215A1C1C5DBD5E0
+gem|Perfect Sapphire Trillion Brilliant Cut|Sapphire|5|10.550835|SSS|2346D688C3BB978B
+gem|Crude Mending Stone Hexagonal Step Cut|MendingStone|1|47.738967|SSS|7E3DE887485A0FA8
+gem|Superb Firmament Crystal Round Brilliant Cut|Firmamentspar|4|43.482168|SSS|5024C5E6C9D52C58
+gem|Fine Chrysoberyl Drop Briolette Cut|Chrysoberyl|3|13.177245|SSS|2B625B0AF4D1C773
+gem|Superb Diamond Marquise Cut|Diamond|4|6.092497|SSS|929A1DD69A1183EF
+gem|Superb Diamond Marquise Cut|Diamond|4|6.092497|SSS|57F949049F3CEE6C
+gem|Superb Diamond Marquise Cut|Diamond|4|6.092497|SSS|BA3EFCA3C5DF7D82
+gem|Perfect Apatite Round Brilliant Cut|Apatite|5|13.95541|SSS|BB6DD90AE2298B31
+gem|Ordinary Blue Zircon Round Brilliant Cut|BlueZircon|2|43.482168|SSS|4C60DF9E2AB1CBE3
+gem|Ordinary Diamond Round Brilliant Cut|Diamond|2|8.698765|SSS|AEC4CC29A1E3B486
+gem|Superb Lightning Crystal Pear Cut|Boltglass|4|118.291891|SSS|8A97AEC798E07099
+gem|Perfect Rutile Round Brilliant Cut|Rutile|5|13.95541|SSS|F9D309CC11A963C9
+gem|Ordinary Lenten Stone Oval Cut|Savorbane|2|26.21256|SSS|6EB35DE1DAEA692F
+gem|Fine Topaz Asscher Cut|Topaz|3|15.121733|SSS|3ED40515D509CC60
+gem|Perfect Diamond Peruzzi Cut|Diamond|5|2.934876|SSS|2A2359D0FCDAE74F
+gem|Perfect Diamond Peruzzi Cut|Diamond|5|2.934876|SSS|78EEB33B8EE24EAA
+gem|Fine Starhollow Crystal Radiant Cut|Starhollow|3|12.644553|SSS|27A8EF86CFACC451
+gem|Superb Lightning Crystal Five-Pointed Star Cut|Boltglass|4|36.283632|SSS|E299B1EF30DD0696
+gem|Superb Diamond Heart Cut|Diamond|4|1.614204|SSS|360D3B0E1455F01D
+gem|Superb Diamond Marquise Cut|Diamond|4|1.153998|SSS|A7A9EFC3BF68D894
+gem|Superb Diamond Marquise Cut|Diamond|4|1.153998|SSS|419EAC389B0E4BBB
+gem|Superb Diamond Marquise Cut|Diamond|4|1.153998|SSS|BBCE8A89C280F79C
+gem|Fine Blue Zircon Arrowhead Cut|BlueZircon|3|6.631201|SSS|3E7894A92906EEED
+gem|Fine Blue Zircon Arrowhead Cut|BlueZircon|3|6.631792|SSS|1D4B3884C8BFCE64
+gem|Superb Lightning Crystal Four-Leaf Clover Cut|Boltglass|4|5.260296|SSS|0860D3568D2C7FD4
+gem|Perfect Smoky Quartz Peruzzi Cut|SmokyQuartz|5|22.563914|SSS|BDAF6955A93D76E3
+gem|Superb Lightning Crystal Double Marquise Cut|Boltglass|4|2.629825|SSS|33E282BE40632FC0
+gem|Superb Lightning Crystal Marquise Cut|Boltglass|4|1.367076|SSS|4C19B74C44F25783
+mineral|Musgravite|rgb 0.3500 0.3000 0.4500 | refraction 1.730 dispersion 0.150 scattering 0.000 | Pale Violet
+mineral|Serendibite|rgb 0.0500 0.0800 0.2000 | refraction 1.730 dispersion 0.150 scattering 0.000 | Blue
+mineral|RedDiamond|rgb 1.0000 0.0300 0.0200 | refraction 2.417 dispersion 0.150 scattering 0.000 | Red
+mineral|Jeremejevite|rgb 0.3500 0.5500 0.9000 | refraction 1.580 dispersion 0.150 scattering 0.000 | Pale Blue
+mineral|PigeonBloodRuby|rgb 0.8500 0.0000 0.0200 | refraction 1.766 dispersion 0.150 scattering 0.000 | Red
+mineral|Poudretteite|rgb 0.8500 0.5500 0.8000 | refraction 1.580 dispersion 0.150 scattering 0.000 | Pale Purple
+mineral|Padparadscha|rgb 0.8714 0.2542 0.1441 | refraction 1.766 dispersion 0.150 scattering 0.000 | Light Scarlet
+mineral|OrangeDiamond|rgb 1.0000 0.3500 0.0200 | refraction 2.417 dispersion 0.150 scattering 0.000 | Orange
+mineral|CobaltSpinel|rgb 0.0200 0.1200 0.9000 | refraction 1.718 dispersion 0.150 scattering 0.000 | Blue
+mineral|LeadenKingsTear|rgb 0.1946 0.2423 0.3278 | refraction 1.700 dispersion 0.150 scattering 0.000 | Pale Blue
+mineral|BlueDiamond|rgb 0.2200 0.6300 1.0000 | refraction 2.417 dispersion 0.150 scattering 0.000 | Light Blue
+mineral|RedReturnscape|rgb 0.6939 0.0232 0.0423 | refraction 3.000 dispersion 0.150 scattering 0.000 | Red
+mineral|GreenDiamond|rgb 0.1000 0.8000 0.2500 | refraction 2.417 dispersion 0.150 scattering 0.000 | Light Green
+mineral|Taaffeite|rgb 0.6867 0.3763 0.5776 | refraction 1.730 dispersion 0.150 scattering 0.000 | Pale Magenta
+mineral|BlueBenitoite|rgb 0.0200 0.2500 1.0000 | refraction 1.780 dispersion 0.150 scattering 0.000 | Blue
+mineral|CornflowerSapphire|rgb 0.1000 0.2000 0.8500 | refraction 1.766 dispersion 0.150 scattering 0.000 | Light Blue
+mineral|PinkDiamond|rgb 1.0000 0.3800 0.6900 | refraction 2.417 dispersion 0.150 scattering 0.000 | Pale Magenta
+mineral|DreamOfGold|rgb 0.9500 0.6200 0.1600 | refraction 1.550 dispersion 0.150 scattering 0.000 | Light Marigold
+mineral|Hauyne|rgb 0.0000 0.2500 0.9500 | refraction 1.730 dispersion 0.150 scattering 0.000 | Blue
+mineral|Demantoid|rgb 0.2500 0.7500 0.0200 | refraction 1.780 dispersion 0.150 scattering 0.000 | Lime
+mineral|EpochCorundum|rgb 0.6000 0.0200 0.2500 | refraction 1.766 dispersion 0.150 scattering 0.000 | Magenta
+mineral|Grandidierite|rgb 0.0500 0.5500 0.5000 | refraction 1.620 dispersion 0.150 scattering 0.000 | Cyan
+mineral|Ruby|rgb 1.0000 0.0000 0.0119 | refraction 1.766 dispersion 0.150 scattering 0.000 | Red
+mineral|Kelvinite|rgb 0.0212 0.1878 0.0887 | refraction 1.740 dispersion 0.150 scattering 0.000 | Teal
+mineral|Phosphophyllite|rgb 0.5100 1.0000 0.8600 | refraction 1.610 dispersion 0.150 scattering 0.000 | Pale Teal
+mineral|Phenakite|rgb 0.9500 0.9500 0.9200 | refraction 1.550 dispersion 0.150 scattering 0.000 | White
+mineral|ThirdCityGilt|rgb 1.0000 0.6500 0.1000 | refraction 1.620 dispersion 0.150 scattering 0.000 | Light Marigold
+mineral|Diamond|rgb 1.0000 1.0000 1.0000 | refraction 2.417 dispersion 0.150 scattering 0.000 | White
+mineral|Morganite|rgb 0.8796 0.3864 0.4793 | refraction 1.580 dispersion 0.150 scattering 0.000 | Pale Red
+mineral|Sapphire|rgb 0.0000 0.2152 1.0000 | refraction 1.766 dispersion 0.150 scattering 0.000 | Blue
+mineral|MendingStone|rgb 0.2100 0.5300 0.4200 | refraction 1.550 dispersion 0.150 scattering 0.000 | Pale Teal
+mineral|Firmamentspar|rgb 0.1878 0.3864 0.5841 | refraction 1.700 dispersion 0.150 scattering 0.000 | Light Blue
+mineral|Chrysoberyl|rgb 0.6600 1.0000 0.0000 | refraction 1.750 dispersion 0.150 scattering 0.000 | Lime
+mineral|Apatite|rgb 0.0545 0.4678 0.3763 | refraction 1.640 dispersion 0.150 scattering 0.000 | Teal
+mineral|BlueZircon|rgb 0.3177 0.6412 1.0000 | refraction 1.920 dispersion 0.150 scattering 0.000 | Light Blue
+mineral|Boltglass|rgb 0.1248 0.5711 1.0000 | refraction 1.660 dispersion 0.150 scattering 0.000 | Light Blue
+mineral|Rutile|rgb 1.0000 0.3956 0.0000 | refraction 2.700 dispersion 0.150 scattering 0.000 | Marigold
+mineral|Savorbane|rgb 0.5711 0.5841 0.3916 | refraction 1.700 dispersion 0.150 scattering 0.000 | Pale Yellow
+mineral|Topaz|rgb 1.0000 0.7368 0.1498 | refraction 1.620 dispersion 0.150 scattering 0.000 | Light Marigold
+mineral|Starhollow|rgb 0.7500 0.8500 1.0000 | refraction 1.700 dispersion 0.150 scattering 0.000 | Pale Blue
+mineral|SmokyQuartz|rgb 0.5646 0.3895 0.2810 | refraction 1.550 dispersion 0.150 scattering 0.000 | Pale Orange

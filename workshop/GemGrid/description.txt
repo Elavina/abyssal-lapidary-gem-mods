@@ -1,0 +1,35 @@
+Tired of reading through a long list to find the right gem? GemGrid shows your faceted gems as a grid of pictures: true colour, cut from the top and the side, name, weight and quality.
+
+[h2]Where[/h2]
+Jewellery Bench, gem case and inventory, auction lots, and commissions.
+
+[h2]What it does[/h2]
+[list]
+[*]Pick a colour or a cut, and see only those gems
+[*]Group by colour or cut; sort by weight, quality or price; show only small stones
+[*]Drag the right edge to make the panel wider or narrower
+[*]While you carry a gem, the panel shrinks and turns see-through, so you can see your piece
+[*]Cuts it does not know yet get a picture drawn from your own gem
+[*]The game's own list is always one click away
+[/list]
+Making pave? [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3864390352]MeleeStones[/url] adds small free paste stones as a tab in this panel.
+
+[h2]Installing[/h2]
+The game itself only loads jewellery designs from the Workshop, so subscribing alone does not install a mod. Either:
+[list]
+[*]use [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3860996238]Abyssal Lapidary Mods Manager[/url], which imports subscribed mods with one click and brings UE4SS along, or
+[*]install UE4SS 4.0.0 yourself and copy the folder ue4ss/Mods/GemGrid of this item into GCMC/Binaries/Win64/ue4ss/Mods. Put an empty file called enabled.txt into it.
+[/list]
+Restart the game afterwards.
+
+[h2]Your save[/h2]
+GemGrid only changes what you see. It writes nothing to your save, so you can remove it at any time.
+
+[h2]Good to know[/h2]
+[list]
+[*]Made for game version 1.0.7. A game update can break it until I update the mod. If the game misbehaves after a patch, switch your mods off first.
+[*]So far it has been played on one PC, in English at 4K. Other languages and screen sizes should work but are little tested. The mod's own buttons are in English.
+[*]Something wrong? Please leave a comment with your screen size, the game's language and the lines with [GemGrid] from GCMC/Binaries/Win64/ue4ss/UE4SS.log.
+[/list]
+
+By Elavina, written with the help of AI (Claude). Free and open source under the MIT License; parts of the panel code come from abyssal-lapidary-mods (MIT). Unofficial, not connected with Light Worm or XD.
