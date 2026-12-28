@@ -15,11 +15,10 @@ local PLACES = {
   inventory = { x = 126, y = 338, open = "invopen", cols = "invcols", button = { 646, 366, 84, 28 } },
 }
 local PREVIEW_X, PREVIEW_SHIFT = 620, 372 -- a panel at the bench that reaches further right than this moves the game's preview by so much
--- seconds between two looks at: the player, where the player is, the game's list of gems, what the mouse is on, cuts without a picture
-local EVERY = { player = 1, place = 0.1, list = 0.4, mouse = 0.04, cuts = 5 }
+-- seconds between two looks at: the player, where the player is, the game's list of gems, what the mouse is on
+local EVERY = { player = 1, place = 0.1, list = 0.4, mouse = 0.04 }
 local SHAPE_PATIENCE = 120 -- frames: how long to wait for the shapes of the gems, before showing them without
 local LEARN_TIME = 0.004 -- seconds of a frame for reading gems not seen before
-local DRAW_TIME = 0.004 -- the same for drawing pictures of cuts
 local TILES_A_FRAME = 8 -- how many tiles are built in one frame
 local PICKUP_TIME, HAND_PATIENCE = 0.6, 0.5 -- seconds: for a gem to show up in hand, and for the hand to be empty before the panel comes back
 local HOLD_COLS = 5 -- while carrying a gem: as wide as the game's own list
@@ -53,8 +52,6 @@ local settings = dofile(FOLDER .. "/Scripts/settings.lua")(game, FOLDER)
 local gems = dofile(FOLDER .. "/Scripts/gems.lua")(game)
 local set = settings.values
 
----------------------------------------------------------------- the pictures of cuts
-
 local gradeColor = {
   { 0.20, 0.20, 0.20 },
   { 0.30, 0.32, 0.28 },
@@ -73,62 +70,17 @@ for i, f in ipairs(FAMILIES) do
   familyRank[f.name] = i
 end
 
-local NEUTRAL = "ui-gem" -- shown until the picture of a cut is ready
-local PARTS = { "-side-lines", "-side", "-lines", "" } -- the files of a picture
 local drawer =
   dofile(FOLDER .. "/Scripts/drawer.lua")(dofile(FOLDER .. "/Scripts/png.lua"), dofile(FOLDER .. "/Scripts/shape.lua"))
-local lengths = {} -- by picture: the longer side of such a gem if its volume were 1, or false while it is not drawn
-local function fileOf(cut)
-  return "cut-" .. cut:gsub("[^%w]", function(c)
-    return string.format("%02x", c:byte())
-  end)
-end
--- The note beside a picture is written last, and names the version of the drawing and the length.
-local function readNote(name)
-  local f = io.open(FOLDER .. "/icons/" .. name .. ".txt", "r")
-  if not f then
-    return false
-  end
-  local version, long = (f:read("l") or ""):match("^(%d+) ([%d.]+)$")
-  f:close()
-  return tonumber(version) == drawer.VERSION and tonumber(long) or false
-end
-local function pictureOf(cut)
-  local name = fileOf(cut)
-  if lengths[name] == nil then
-    lengths[name] = readNote(name)
-  end
-  if lengths[name] then
-    return name, lengths[name]
-  end
-  return NEUTRAL, 2 -- half of the game's cuts are longer
-end
+local pictures = dofile(FOLDER .. "/Scripts/pictures.lua")(game, FOLDER, PICTURES, drawer, gems)
 
 ---------------------------------------------------------------- widgets
 
 local S -- everything about the open panel; S.hand is what the player carries
 
--- "cut-Pear-side-lines" > "cut-Pear", "-side-lines"
-local function splitPicture(name)
-  for _, part in ipairs(PARTS) do
-    if name:sub(#name - #part + 1) == part then
-      return name:sub(1, #name - #part), part
-    end
-  end
-end
-local function neutralInstead(name)
-  local cut, part = splitPicture(name)
-  if cut:find("^ui%-") then
-    return
-  end
-  once("picture cannot be read: " .. name .. ". A plain one is shown instead.")
-  os.remove(FOLDER .. "/icons/" .. cut .. ".txt") -- so that it is drawn again
-  lengths[cut] = false
-  return NEUTRAL .. part
-end
 local ui = dofile(FOLDER .. "/Scripts/panel.lua")(game, PICTURES, function()
   return S
-end, neutralInstead)
+end, pictures.insteadOf)
 local rgba, at, box, text, plain, show, say, tint = ui.rgba, ui.at, ui.box, ui.text, ui.plain, ui.show, ui.say, ui.tint
 local WHITE, GOLD, BRASS, CLEAR = ui.WHITE, ui.GOLD, ui.BRASS, ui.CLEAR
 local VISIBLE, TILE_W, TILE_H, GAP = ui.VISIBLE, ui.TILE_W, ui.TILE_H, ui.GAP
@@ -294,7 +246,7 @@ local function newTile(g)
   if S.tiles[g.id] then
     S.tiles[g.id].w:RemoveFromParent()
   end
-  local icon, long = pictureOf(g.cut)
+  local icon, long = pictures.of(g.cut)
   local b = ui.rawButton(S.inside, ui.TILE, ui.TILE_EDGE, ui.GLOW)
   local c = ui.frame(b)
   local q = gradeColor[g.quality]
@@ -328,7 +280,7 @@ local function newTile(g)
   word:SetVisibility(ui.COLLAPSED)
   mark:SetVisibility(ui.COLLAPSED)
   local tile =
-    ui.register({ w = b, id = g.id, icon = pictureOf(g.cut), run = act.pick, used = used, word = word, mark = mark })
+    ui.register({ w = b, id = g.id, icon = pictures.of(g.cut), run = act.pick, used = used, word = word, mark = mark })
   S.seen[used], S.seen[word], S.seen[mark] = ui.COLLAPSED, ui.COLLAPSED, ui.COLLAPSED
   local p = S.place[g.id]
   tile.slot = at(S.inside, b, p and p[1] or 0, p and p[2] or 0, TILE_W, TILE_H)
@@ -340,7 +292,7 @@ local function newCut(cut)
   if S.cuts[cut] then
     S.cuts[cut].w:RemoveFromParent()
   end
-  local icon = pictureOf(cut)
+  local icon = pictures.of(cut)
   local b = ui.rawButton(S.inside, ui.TILE, ui.TILE_EDGE, ui.GLOW)
   local c = ui.frame(b)
   ui.gemImage(c, icon, COLOR.cut, TILE_W / 2, 30, 44)
@@ -350,7 +302,7 @@ local function newCut(cut)
   label:SetAutoWrapText(true)
   at(c, label, 2, 55, TILE_W - 4, 30)
   local count = caption(c, "", 2, 85, TILE_W - 4, 7, ui.MUTED)
-  local tile = ui.register({ w = b, cut = cut, icon = pictureOf(cut), run = act.chooseCut, count = count })
+  local tile = ui.register({ w = b, cut = cut, icon = pictures.of(cut), run = act.chooseCut, count = count })
   tile.slot = at(S.inside, b, 0, 0, TILE_W, TILE_H)
   S.cuts[cut] = tile
   return tile
@@ -419,7 +371,7 @@ local SORTS = {
 }
 
 local function outdated(tile, cut)
-  return not tile or tile.icon ~= pictureOf(cut)
+  return not tile or tile.icon ~= pictures.of(cut)
 end
 -- which gems go where; the tiles themselves are built over the next frames
 local function layout()
@@ -1343,132 +1295,6 @@ local function learn(bench)
   S.dirty = true
 end
 
----------------------------------------------------------------- drawing the pictures of all cuts, in the background
-
-local job, nextLook, drawn = nil, 0, 0
-local tried = {} -- cuts drawn since the game was started, well or not: none is drawn twice
-local unwritable = false
-
--- A cut that has no picture yet, those of the player's gems first. The game is asked each time, and nothing of its answer is kept.
-local function nextCut()
-  local own, other = {}, nil
-  for _, id in ipairs(S and S.ids or {}) do
-    if gems.get(id) then
-      own[gems.get(id).cut] = true
-    end
-  end
-  for _, method in ipairs(FindAllOf("BPPDA_Item_FacetMethod_C") or {}) do
-    local cut = alive(method) and gems.cutName(method)
-    if cut and not cut:find("^Default__") and not tried[cut] and pictureOf(cut) == NEUTRAL then
-      if own[cut] then
-        return method, cut
-      end
-      other = other or method
-    end
-  end
-  return other, other and gems.cutName(other)
-end
-local function shapeOf(method)
-  local mesh, corners, triangles, V, T = method.FacetReferenceMesh, {}, {}, {}, {}
-  if not alive(mesh) then
-    error("the game has no shape of it", 0)
-  end
-  find("/Script/ProceduralMeshComponent.Default__KismetProceduralMeshLibrary"):GetSectionFromStaticMesh(
-    mesh,
-    0,
-    0,
-    corners,
-    triangles,
-    {},
-    {},
-    {}
-  )
-  for i, corner in ipairs(corners) do
-    local v = corner:get()
-    V[i] = { v.X, v.Y, v.Z }
-  end
-  for i, corner in ipairs(triangles) do
-    T[i] = corner:get()
-  end
-  return V, T
-end
-local function save(file, data)
-  local f = io.open(FOLDER .. "/icons/" .. file, "wb")
-  if not f then
-    return false
-  end
-  local written = f:write(data)
-  return f:close() and written
-end
--- gives the length, or nothing if the files cannot be written
-local function drawFiles(name, V, T)
-  local pictures, long = drawer.draw(V, T)
-  local ok = true
-  for _, part in ipairs(PARTS) do
-    ok = ok and save(name .. part .. ".png", pictures[part])
-    coroutine.yield()
-  end
-  if ok and save(name .. ".txt", string.format("%d %.3f\n", drawer.VERSION, long)) then
-    return long
-  end
-  for _, part in ipairs(PARTS) do
-    os.remove(FOLDER .. "/icons/" .. name .. part .. ".png")
-  end
-  os.remove(FOLDER .. "/icons/" .. name .. ".txt")
-end
-local function startDrawing(now)
-  if unwritable or now < nextLook then
-    return
-  end
-  nextLook = now + EVERY.cuts
-  local method, cut = nextCut()
-  if not method then
-    if drawn > 0 then
-      log("drew pictures of " .. drawn .. " cuts")
-      drawn = 0
-    end
-    return
-  end
-  nextLook, tried[cut] = 0, true
-  local ok, V, T = pcall(shapeOf, method)
-  if not ok then
-    log("no picture of the cut " .. cut .. ": " .. tostring(V))
-    return
-  end
-  local name = fileOf(cut)
-  job = { cut = cut, name = name, run = coroutine.create(function()
-    return drawFiles(name, V, T)
-  end) }
-end
--- A job has only numbers in it and nothing of the game, so it goes on after a new level is loaded.
-local function draw(now)
-  local stop = os.clock() + DRAW_TIME
-  if not job then
-    startDrawing(now)
-  end
-  while job and os.clock() < stop do
-    local ok, long = coroutine.resume(job.run)
-    if not ok then
-      log("no picture of the cut " .. job.cut .. ": " .. tostring(long))
-      job = nil
-    elseif coroutine.status(job.run) == "dead" then
-      if long then
-        lengths[job.name], drawn = long, drawn + 1
-        if S then
-          for _, part in ipairs(PARTS) do
-            S.pictures[job.name .. part] = nil
-          end -- may be a plain one, shown instead of a damaged one
-          S.dirty = true
-        end
-      else
-        unwritable = true
-        log("pictures of cuts cannot be saved in " .. PICTURES .. ". Is the disk full? Plain ones are shown instead.")
-      end
-      job = nil
-    end
-  end
-end
-
 local function point()
   local over
   if S.back:IsHovered() and not choosing and not S.menu and not S.docked then
@@ -1529,7 +1355,7 @@ local function tick()
       S.pc = pc
     end
   end
-  try("drawing pictures", draw, now)
+  try("drawing pictures", pictures.draw, now, S)
   if S then
     for _, b in ipairs(ui.clicks()) do
       if S.ready or not S.open then
