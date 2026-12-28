@@ -1,6 +1,6 @@
--- Draws a cut from the shape of a real gem: from above and from the side, as PNG files that the engine can load.
--- Plain Lua, no game objects. draw() is meant to run in a coroutine: it pauses often, so that the game does not stutter.
-local M = {}
+-- Draws a cut from its shape: from above and from the side, as PNG files that the engine can load.
+-- Plain Lua, no game objects, no files. draw() is meant to run in a coroutine: it pauses often, so that the game does not stutter.
+local M = { VERSION = 2 } -- raise it when the pictures change: players then get new ones
 local floor, max, min, sqrt, abs = math.floor, math.max, math.min, math.sqrt, math.abs
 
 ---------------------------------------------------------------- PNG, uncompressed
@@ -8,10 +8,10 @@ local CRC = {}
 for i = 0, 255 do local c = i; for _ = 1, 8 do c = c & 1 == 1 and 0xEDB88320 ~ (c >> 1) or c >> 1 end CRC[i] = c end
 local function chunk(kind, data)
   local s, c = kind .. data, 0xFFFFFFFF
-  for i = 1, #s do c = CRC[(c ~ s:byte(i)) & 255] ~ (c >> 8) end
+  for i = 1, #s do c = CRC[(c ~ s:byte(i)) & 255] ~ (c >> 8); if i % 20000 == 0 then coroutine.yield() end end
   return string.pack(">I4", #data) .. s .. string.pack(">I4", (c ~ 0xFFFFFFFF) & 0xFFFFFFFF)
 end
-local function png(path, n, pixel) -- pixel(i) gives grey and alpha, 0 to 255
+local function png(n, pixel) -- pixel(i) gives grey and alpha, 0 to 255
   local rows = {}
   for y = 0, n - 1 do
     local r = { "\0" }
@@ -26,15 +26,20 @@ local function png(path, n, pixel) -- pixel(i) gives grey and alpha, 0 to 255
     blocks[#blocks + 1] = string.pack("<BI2I2", i + 65535 > #raw and 1 or 0, #part, ~#part & 0xFFFF) .. part
   end
   coroutine.yield()
-  local f = io.open(path, "wb")
-  if not f then error("cannot write " .. path, 0) end
-  local ok = f:write("\137PNG\r\n\26\n", chunk("IHDR", string.pack(">I4I4BBBBB", n, n, 8, 6, 0, 0, 0)),
-    chunk("IDAT", "\120\1" .. table.concat(blocks) .. string.pack(">I4", b << 16 | a)), chunk("IEND", ""))
-  if not (f:close() and ok) then os.remove(path); error("cannot write " .. path .. ", is the disk full?", 0) end
-  coroutine.yield()
+  return "\137PNG\r\n\26\n" .. chunk("IHDR", string.pack(">I4I4BBBBB", n, n, 8, 6, 0, 0, 0))
+    .. chunk("IDAT", "\120\1" .. table.concat(blocks) .. string.pack(">I4", b << 16 | a)) .. chunk("IEND", "")
 end
 
 ---------------------------------------------------------------- the shape
+-- Are the upper and the lower half alike? The two halves of the game's ovals differ by up to 1.5 % of the length.
+local function mirrored(P, long)
+  for _, p in ipairs(P) do
+    local found = false
+    for _, q in ipairs(P) do found = found or (p[1] - q[1]) ^ 2 + (p[2] + q[2]) ^ 2 + (p[3] - q[3]) ^ 2 < (.04 * long) ^ 2 end
+    if not found then return false end
+  end
+  return true
+end
 -- V: { {x,y,z}, ... }, T: { corner numbers from 0, three for each triangle }. Corners at the same place become one.
 local function facets(V, T)
   local lo, hi = { 1e9, 1e9, 1e9 }, { -1e9, -1e9, -1e9 }
@@ -43,15 +48,15 @@ local function facets(V, T)
   for k = 1, 3 do long = max(long, size[k]) end
   if long <= 0 then error("the shape is empty", 0) end
   local P, at, ix = {}, {}, {}
-  -- the game's shapes point down and some lie on their side: turned so that they point up
-  local lying = size[1] > size[2] * 1.3
+  -- the game's shapes point down: turned so that they point up
   for i, v in ipairs(V) do
     local x, y, z = -(v[1] - (lo[1] + hi[1]) / 2), -(v[2] - (lo[2] + hi[2]) / 2), v[3] - (lo[3] + hi[3]) / 2
-    if lying then x, y = -y, x end
     local key = floor(x / long * 400 + .5) .. "," .. floor(y / long * 400 + .5) .. "," .. floor(z / long * 400 + .5)
     if not at[key] then P[#P + 1] = { x, y, z }; at[key] = #P end
     ix[i] = at[key]
   end
+  -- ovals and emeralds that lie on their side are set upright, but not a crown, which is wide and has a top
+  if size[1] > size[2] * 1.3 and mirrored(P, long) then for _, p in ipairs(P) do p[1], p[2] = -p[2], p[1] end end
   local F, volume = {}, 0
   for i = 1, #T - 2, 3 do
     local a, b, c = ix[T[i] + 1], ix[T[i + 1] + 1], ix[T[i + 2] + 1]
@@ -65,7 +70,8 @@ local function facets(V, T)
     end
   end
   if volume < 0 then for _, f in ipairs(F) do f[4], f[5], f[6] = -f[4], -f[5], -f[6] end end
-  return P, F, max(size[1], size[2])
+  if #F < 4 or volume == 0 then error("the shape has no facets", 0) end
+  return P, F, max(size[1], size[2]) / (abs(volume) / 6) ^ (1 / 3)
 end
 
 -- the same thing seen from the side, its longer side across
@@ -155,15 +161,12 @@ local function render(P, F, n, border)
   end, function(i) return 255, floor((line[i] or 0) * 255 + .5) end
 end
 
--- Writes <path>.png, <path>-lines.png, <path>-side.png and <path>-side-lines.png; gives the length of the gem's longer side.
-function M.draw(V, T, path)
+-- Gives the pictures by the end of their names, and the length of the gem's longer side if its volume were 1.
+function M.draw(V, T)
   local P, F, long = facets(V, T)
-  if #F < 4 then error("the shape has no facets", 0) end
   local base, lines = render(P, F, 128, 5)
   local p, f = turned(P, F)
   local sideBase, sideLines = render(p, f, 64, 3)
-  png(path .. "-lines.png", 128, lines); png(path .. "-side.png", 64, sideBase); png(path .. "-side-lines.png", 64, sideLines)
-  png(path .. ".png", 128, base) -- last: when this one is there, all are
-  return long
+  return { [""] = png(128, base), ["-lines"] = png(128, lines), ["-side"] = png(64, sideBase), ["-side-lines"] = png(64, sideLines) }, long
 end
 return M

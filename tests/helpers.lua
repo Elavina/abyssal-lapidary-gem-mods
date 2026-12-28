@@ -7,7 +7,7 @@ function name(t) local r={}; walk(t.w,function(w) if w.str then r[#r+1]=w.str en
 
 -- Things the mods are expected to log. Anything else fails the test, unless it said so with expect_log(): the mods catch most
 -- errors and only write them to the log.
-local USUAL = { 'ready, version', 'screen %d', 'preview window', 'selected ', 'picked ', 'placed', 'put down', 'in hand: ', 'drew a picture',
+local USUAL = { 'ready, version', 'screen %d', 'preview window', 'selected ', 'picked ', 'placed', 'put down', 'in hand: ', 'drew pictures',
   'prices that agree', 'took %d+ left over', 'no preview window', 'order of the game\'s window' }
 function expect_log(pattern) USUAL[#USUAL + 1] = pattern end
 function logged(pattern)
@@ -54,7 +54,7 @@ function tile(text) for _, t in ipairs(tiles()) do if name(t):find(text, 1, true
 -- the files of the gem pictures on a tile
 function pictures(t)
   local files = {}
-  walk(t.w, function(w) if w.tex and not w.tex:find('/ui%-') then files[#files + 1] = w.tex:match('[^/]+$') end end, 0, 0, true)
+  walk(t.w, function(w) if w.tex and (w.tex:find('/cut%-') or w.tex:find('/ui%-gem')) then files[#files + 1] = w.tex:match('[^/]+$') end end, 0, 0, true)
   return files
 end
 -- the button that shows this picture
@@ -83,12 +83,35 @@ function add_gem(full, number, with_shape)
   GEMS[#GEMS + 1] = gem
   ENTRIES()
   if with_shape then
-    local corners, triangles = dofile(FIXTURES .. 'heart.lua')
-    local v = {}
-    for i, c in ipairs(corners) do v[i] = { X = c[1], Y = c[2], Z = c[3] } end
-    MESH[number .. ',1,1,1'] = { DA_Item = method(full), Vertices = v, Triangles = triangles }
+    MESH[number .. ',1,1,1'] = { DA_Item = method(full), Vertices = { { X = 0, Y = 0, Z = 0 } }, Triangles = {} }
   end
   return gem
+end
+-- something the game has loaded: like there, nothing of it may be used once it is destroyed
+local function asset(fields)
+  return setmetatable({ __ud = true, IsValid = function(o) return not rawget(o, 'dead') end }, {
+    __index = function(o, k) if k ~= 'dead' then assert(not rawget(o, 'dead'), 'used after it was destroyed: ' .. k); return fields[k] end end })
+end
+-- the cuts that the game has, by its own names. All look like a heart here.
+function game_cuts(...)
+  local corners, triangles = dofile(FIXTURES .. 'heart.lua')
+  local function cut(name, mesh) return asset{ GetFName = function() return str(name) end, FacetReferenceMesh = mesh } end
+  CUTS = { cut('Default__BPPDA_Item_FacetMethod_C', null) }
+  for _, name in ipairs({ ... }) do CUTS[#CUTS + 1] = cut('FacetMethod_' .. name, asset{ corners = corners, triangles = triangles }) end
+end
+function destroy_cuts() for _, cut in ipairs(CUTS) do if cut.FacetReferenceMesh ~= null then cut.FacetReferenceMesh.dead = true end cut.dead = true end end
+-- what is in a file among GemGrid's pictures, or nil
+function icon(file, new)
+  local f = io.open(MODS .. 'GemGrid/icons/' .. file, new and 'wb' or 'rb')
+  if not f then return end
+  local data = new and f:write(new) or f:read('a')
+  f:close()
+  return data
+end
+-- time also passes within a frame, so that a picture takes several of them; with a step of .003 only one piece of work fits into each
+function slow_clock(step)
+  local clock, more = os.clock, 0
+  os.clock = function() more = more + (step or .001); return clock() + more end
 end
 -- the player sits down at the bench, with nothing in hand and nothing in the piece
 function at_the_bench()

@@ -1,7 +1,7 @@
 -- GemGrid on its own: the grid, menus, picking, dragging, new cuts, the inventory
 -- mods: GemGrid
 ---- test: a session at the bench and in the inventory
-expect_log('no picture of the cut Ghost') -- one gem in the stand-in has no shape
+game_cuts('Bow-Tie')
 MOD=nil
 local I='GUID_44_CF0465C64EEA089B43C7A499DA43F817'; local D='Details_16_08FF735E42DE547762A391ADC75E158A'
 local win0=widget('VerticalBox'); bench.Window_ItemList=win0; win0:AddChildToVerticalBox(left); win0.parent=ec
@@ -38,10 +38,10 @@ SHARED['MeleeStones.hover']=true; SHARED['MeleeStones.busy']=true; for z=1,30 do
 run(120); assert(SHARED['GemGrid.dock']=='' and #tiles()==106 and not label('Paste stones'),'the other mod is gone: back to the gems'); beat(); run(3); assert(#tiles()==0); press(label('Faceted gems')); beat(); run(3); assert(#tiles()==106)
 -- paste stones of the piece are not in the way, but counted
 local p=copyItem(GEMS[74]); p.full='Diamond Imitation · Marquise Cut'; p[I]={A=900,B=1,C=1,D=1}; p[D].kv.JewelryImitation='1'; p[D].kv.NetWeight='0.5'; GEMS[#GEMS+1]=p; ENTRIES(); bench.DockedGemGuids[2]=p[I]; run(40); assert(#tiles()==106); local told; walk(root(),function(w) if w.str and w.str:find('1 paste stone in this piece',1,true) then told=w.str end end,0,0,true); print(tostring(told)..'\n'); assert(told)
--- a cut that has no picture yet
-local n=copyItem(GEMS[1]); n.full='Perfect Musgravite Fancy Bow-Tie Cut'; n[I]={A=901,B=1,C=1,D=1}; GEMS[#GEMS+1]=n; ENTRIES(); local V,T=dofile(FIXTURES..'heart.lua'); local vs={}; for i,v in ipairs(V) do vs[i]={X=v[1],Y=v[2],Z=v[3]} end; MESH['901,1,1,1']={DA_Item=method('Perfect Musgravite Fancy Bow-Tie Cut'),Vertices=vs,Triangles=T}
+-- a cut with a picture
+add_gem('Perfect Musgravite Fancy Bow-Tie Cut', 901, true)
 run(60); assert(by('Musgravite') and #tiles()==107,#tiles()); local f=assert(io.open(MODS..'GemGrid/icons/cut-Bow2dTie.png','rb')); f:close(); local pic; walk(root(),function(w) if w.tex and w.tex:find('Bow2dTie') then pic=(pic or 0)+1 end end,0,0,true); assert(pic==8,'top and side, and kept: '..tostring(pic))
--- one without a shape: a plain picture, no trouble
+-- one that the game does not list: a plain picture, no trouble
 local n=copyItem(GEMS[1]); n.full='Perfect Musgravite Ghost Cut'; n[I]={A=902,B=1,C=1,D=1}; GEMS[#GEMS+1]=n; ENTRIES(); run(60); assert(#tiles()==108)
 -- the game's list and back; leaving
 press(label("Game's list")); run(10); assert(list.op==1 and sortc.op==1 and label('Gem grid')); bench.Window_ItemList=ec; press(label('Gem grid')); run(60); assert(#tiles()==108 and list.op==0); assert((ec.op or 1)==1,'THE WHOLE INTERFACE IS HIDDEN')

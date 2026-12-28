@@ -1,5 +1,10 @@
 # Changelog
 
+## GemGrid Unreleased
+- All cuts have a picture, also those that a game update adds. The mod draws them on your PC from the shapes in the game's files, once, in the first seconds of play. Until then gems are shown as plain discs.
+- The size of a gem on its tile comes from the shape of its cut.
+- The mod is much smaller, as it brings no pictures of cuts with it.
+
 ## GemGrid 1.0.4
 - The mouse wheel no longer zooms the jewellery while the mouse is on the panel.
 - Two cuts that are called the same in the language of the game no longer end up as one, with the wrong picture. The names in the list of cuts are now the game's own.

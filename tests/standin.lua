@@ -88,6 +88,9 @@ local guidN=5000
 function StaticFindObject(p)
   if p:find('KismetGuid') then return ud{NewGuid=function() guidN=guidN+1; return {A=guidN,B=2,C=-3,D=4} end} end
   if p:find('DT_Mineral') then return ud{FindRow=function(_,r) assert(type(r)=='string'); local c=MIN[r]; if not c then return nil end return {Color={R=c[1],G=c[2],B=c[3]},MineralName=S(SIMPLE[r] or r),MaterialIndex=0,of=r} end} end
+  if p:find('KismetProceduralMeshLibrary') then return ud{GetSectionFromStaticMesh=function(_,mesh,lod,section,corners,triangles,normals,uvs,tangents)
+    assert(mesh:IsValid() and lod==0 and section==0 and normals and uvs and tangents)
+    for i,c in ipairs(mesh.corners) do corners[i]={get=function() return {X=c[1],Y=c[2],Z=c[3]} end} end; for i,t in ipairs(mesh.triangles) do triangles[i]={get=function() return t end} end end} end
   if p:find('EditSession') then return ud{cn='Session'} end; if p=='/Engine/Transient' then return ud{} end
   if p:find('Identity') then return ud{IsImitationGem=function(_,d) return d.kv.JewelryImitation=='1' end,MakeNamedImitationGemDetails=function(_,d,a,b) assert(a.ft and b.ft); FELLBACK=b.ft; return {[get('JewelryImitation')]=get('1'),[get('NetWeight')]=get(d.kv.NetWeight),[get('JewelryImitationCutName')]=get(b.ft)} end} end
   return oldObj(p) end
@@ -96,7 +99,8 @@ local BAG='ItemDatas_3_28F8F1D544E3D5116DBFFAA42FE6A953'; INV={}; for i,g in ipa
 SUB=ud{GetFullName=function() return 'X Y_1' end,Items=ud{ForEach=function(_,f) for k,v in pairs{[1]={},[3]=INV} do if f({get=function() return k end},{get=function() return {[BAG]=v} end}) then break end end end},
  PutItemExact=function(_,it,a,b,out) assert(a==false and b==false); out.Succeed=true; if REFUSE or it[D].kv.JewelryImitation then return end INV[#INV+1]=copyItem(it) end,
  TryTakeItemByGuid=function(_,g,ty,ref,out,out2) assert(ty==3 and type(out)=='table' and type(out2)=='table'); for i,x in ipairs(INV) do if key(x[I])==key(g) then table.remove(INV,i); out2.Succeed=true; return x end end end}
-local oldAll=FindAllOf; function FindAllOf(c) if c=='BP_FacetStoneSaveActor_C' then shapes.GetFullName=function() return 'S_1' end; return {shapes} end if c=='BP_CharacterSubsystem_C' then return {ud{GetFullName=function() return 'X Default__Y' end},SUB} end return oldAll(c) end
+CUTS=nil -- the game's own list of cuts, see game_cuts() in helpers.lua
+local oldAll=FindAllOf; function FindAllOf(c) if c=='BPPDA_Item_FacetMethod_C' then return CUTS end if c=='BP_FacetStoneSaveActor_C' then shapes.GetFullName=function() return 'S_1' end; return {shapes} end if c=='BP_CharacterSubsystem_C' then return {ud{GetFullName=function() return 'X Default__Y' end},SUB} end return oldAll(c) end
 local oldNew=StaticConstructObject; function StaticConstructObject(c,o) if c.cn=='Session' then local real; return setmetatable({__ud=true,IsValid=function() return true end},{__index=function(_,k) if k=='OriginalItem' then return real end end,__newindex=function(_,k,v) assert(k=='OriginalItem'); real=copyItem(v) end}) end return oldNew(c,o) end
 LOG={}; function print(s) LOG[#LOG+1]=s; io.write(s) end
 SHARED={}; ModRef={SetSharedVariable=function(_,k,v) SHARED[k]=v end,GetSharedVariable=function(_,k) return SHARED[k] end}

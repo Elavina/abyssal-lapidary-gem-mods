@@ -3,8 +3,8 @@
 --   * The game's own list stays underneath and is one click away ("Game's list").
 --   * Clicking a tile runs the same game function as clicking that gem's row, resting on it shows the game's own preview.
 --   * While a gem is being carried the panel is only as wide as the game's own list, and see-through until the mouse is on it.
---   * It never writes to the save, adds no items, hooks nothing and uses no keys. In its own folder it writes settings.txt, and pictures of cuts it
---     has not seen before, drawn from the shape of your gem.
+--   * It never writes to the save, adds no items, hooks nothing and uses no keys. In its own folder it writes settings.txt, and the pictures of
+--     all cuts, which it draws from the shapes in the game's files.
 --   * If the mod MeleeStones is there, its paste stones get a tab in this panel.
 
 local VERSION = "1.0.4"
@@ -68,37 +68,31 @@ local FAMILIES = { -- order on the screen, and the colour of the button (linear)
 local familyRank = {}
 for i, f in ipairs(FAMILIES) do familyRank[f[1]] = i end
 
--- Pictures of cuts, drawn from the game's own gem shapes: file, and the longer side of such a gem of one gram, in the game's units, so
--- that tiles show how big gems really are next to each other. Any other cut is drawn from the player's own gem when it first turns up.
-local CUTS = { ["RoundBrilliant"] = { "round", 1.12 }, ["DoubleCrown_RoundBrilliant"] = { "round2", 1.18 }, ["Portuguese2Bands"] = { "doublering", 1.21 }, ["Rose_Round_Pavilion"] = { "roundrose", 1.30 },
-  ["Oval"] = { "oval", 1.58 }, ["Rose_Oval_Pavilion"] = { "ovalrose", 1.52 }, ["Pear"] = { "pear", 1.52 }, ["Briolette_Drop"] = { "drop", 1.35 }, ["Marquise"] = { "marquise", 2.00 },
-  ["DoubleCrown_Marquise"] = { "marquise2", 2.01 }, ["Trillion"] = { "trillion", 1.24 }, ["DoubleCrown_Trillion"] = { "trillion2", 1.36 }, ["Asscher"] = { "asscher", 1.10 },
-  ["Emerald"] = { "emerald", 1.53 }, ["Radiant"] = { "radiant", 1.50 }, ["CushionBrilliant"] = { "cushion", 1.24 }, ["Peruzzi"] = { "peruzzi", .97 }, ["Princess"] = { "princess", 1.09 },
-  ["Hexagon_Step_Shallow"] = { "hexagon", 2.00 }, ["Heart"] = { "heart", 1.39 }, ["Arrowhead"] = { "arrowhead", 1.47 }, ["Mosaic"] = { "mosaic", 1.17 }, ["Clover"] = { "clover", 1.35 },
-  ["FivePointStar"] = { "star5", 1.40 }, ["Sunburst"] = { "star8", 1.36 } }
 -- A cut goes by the name that the game itself has for it, such as RoundBrilliant. In some languages two cuts are called the same.
 local titles = {} -- that name > what the cut is called on the screen
 local keys = {} -- the cut as it is written in the name of a gem > that name, or false if there are two
 local function titleOf(cut) return titles[cut] or cut end
+
+local NEUTRAL = "ui-gem" -- shown until the picture of a cut is ready
+local PARTS = { "-side-lines", "-side", "-lines", "" } -- the files of a picture
 local drawer = dofile(FOLDER .. "/Scripts/drawer.lua")
-local studying, failed -- the cut that is being drawn; cuts that could not be
-failed = {}
-local function ownFile(cut)
+local lengths = {} -- by picture: the longer side of such a gem if its volume were 1, or false while it is not drawn
+local function fileOf(cut)
   return "cut-" .. cut:gsub("[^%w]", function(c) return string.format("%02x", c:byte()) end)
 end
--- file and length of a cut's picture, or nothing if there is none yet
-local function pictureOf(cut)
-  local p = CUTS[cut]
-  if p then return p[1], p[2] end
-  if failed[cut] then return "round", 1.12 end
-  local name = ownFile(cut)
+-- The note beside a picture is written last, and names the version of the drawing and the length.
+local function readNote(name)
   local f = io.open(FOLDER .. "/icons/" .. name .. ".txt", "r")
-  if not f then return end
-  local long = tonumber(f:read("l"))
+  if not f then return false end
+  local version, long = (f:read("l") or ""):match("^(%d+) ([%d.]+)$")
   f:close()
-  if not long then return end
-  CUTS[cut] = { name, long }
-  return name, long
+  return tonumber(version) == drawer.VERSION and tonumber(long) or false
+end
+local function pictureOf(cut)
+  local name = fileOf(cut)
+  if lengths[name] == nil then lengths[name] = readNote(name) end
+  if lengths[name] then return name, lengths[name] end
+  return NEUTRAL, 2 -- half of the game's cuts are longer
 end
 
 local minerals, known = {}, {} -- by mineral row name; by gem id
@@ -116,12 +110,13 @@ local function mineralOf(lib, pc, row)
   return minerals[row]
 end
 local function withoutCut(s) return (s:gsub(" Cut$", ""):gsub(" Cut (%u+)$", " %1")) end
+local function nameOf(method) return (method:GetFName():ToString():gsub("^FacetMethod_", "")) end
 -- the game's own name for the cut of a gem, which comes with its shape
 local function cutOf(shapes, item)
   if not shapes or not shapes:Contains(item[ITEM_ID]) then return end
   local method = shapes:Find(item[ITEM_ID]):get().DA_Item
   if not alive(method) then return end
-  local key, title = method:GetFName():ToString():gsub("^FacetMethod_", ""), withoutCut(method.Name:ToString())
+  local key, title = nameOf(method), withoutCut(method.Name:ToString())
   if title ~= "" then titles[key] = title end
   return key
 end
@@ -157,22 +152,21 @@ end
 
 local S -- everything about the open panel
 
-local DEFAULT_PICTURE = "round"
--- "pear-side-lines" > "pear", "-side-lines"
+-- "cut-Pear-side-lines" > "cut-Pear", "-side-lines"
 local function splitPicture(name)
-  for _, part in ipairs({ "-side-lines", "-side", "-lines" }) do
-    if name:sub(-#part) == part then return name:sub(1, -#part - 1), part end
+  for _, part in ipairs(PARTS) do
+    if name:sub(#name - #part + 1) == part then return name:sub(1, #name - #part), part end
   end
-  return name, ""
 end
-local function roundInstead(name)
+local function neutralInstead(name)
   local cut, part = splitPicture(name)
-  if cut == DEFAULT_PICTURE or cut:find("^ui%-") then return end
-  once("picture cannot be read: " .. name .. ". A round one is shown instead.")
-  os.remove(FOLDER .. "/icons/" .. cut .. ".txt") -- one that this mod drew itself is drawn anew next time; the others have no such file
-  return DEFAULT_PICTURE .. part
+  if cut:find("^ui%-") then return end
+  once("picture cannot be read: " .. name .. ". A plain one is shown instead.")
+  os.remove(FOLDER .. "/icons/" .. cut .. ".txt") -- so that it is drawn again
+  lengths[cut] = false
+  return NEUTRAL .. part
 end
-local ui = dofile(FOLDER .. "/Scripts/panel.lua")(game, PICTURES, function() return S end, roundInstead)
+local ui = dofile(FOLDER .. "/Scripts/panel.lua")(game, PICTURES, function() return S end, neutralInstead)
 local rgba, at, box, text, plain, show, say, tint = ui.rgba, ui.at, ui.box, ui.text, ui.plain, ui.show, ui.say, ui.tint
 local WHITE, GOLD, BRASS, CLEAR = ui.WHITE, ui.GOLD, ui.BRASS, ui.CLEAR
 local GREY = rgba(.27, .23, .18) -- the game's dimmed text
@@ -224,7 +218,9 @@ end
 
 local act = {} -- what the buttons do
 
+local DENSITY = 2.7 -- grams in a cube with sides of one unit of the game, for most gems
 local function newTile(g)
+  if S.tiles[g.id] then S.tiles[g.id].w:RemoveFromParent() end
   local icon, long = pictureOf(g.cut)
   local b = ui.rawButton(S.inside, ui.TILE, rgba(.05, .035, .022), ui.GLOW)
   local c = ui.frame(b)
@@ -233,7 +229,7 @@ local function newTile(g)
     plain(c, "ui-tint", 1, TILE_H - 46, TILE_W - 2, 45, rgba(q[1], q[2], q[3], .34)) -- the quality, like the rows of the game's list
     at(c, box(c, rgba(q[1], q[2], q[3])), 1, TILE_H - 3, TILE_W - 2, 2)
   end
-  local side = long * math.max(g.weight, .1) ^ (1 / 3) -- the gem's longer side; a pear of 118 g has 7.7
+  local side = long * (math.max(g.weight, .1) / DENSITY) ^ (1 / 3) -- the gem's longer side; a pear of 118 g has 7.7
   ui.gemImage(c, icon, g.color, TILE_W / 2, 35, math.min(62, 17 + 45 * (side / 7.75) ^ .75))
   ui.gemImage(c, icon .. "-side", g.color, TILE_W - 13, 11, 22)
   local name = g.paste and g.mineral .. " (paste)" or g.mineral
@@ -247,7 +243,7 @@ local function newTile(g)
   local mark = box(c, rgba(1, .9, .75, .07), GOLD, 1, 0)
   at(c, mark, 0, 0, TILE_W, TILE_H)
   used:SetVisibility(ui.COLLAPSED); word:SetVisibility(ui.COLLAPSED); mark:SetVisibility(ui.COLLAPSED)
-  local tile = ui.register({ w = b, id = g.id, run = act.pick, used = used, word = word, mark = mark })
+  local tile = ui.register({ w = b, id = g.id, icon = pictureOf(g.cut), run = act.pick, used = used, word = word, mark = mark })
   S.seen[used], S.seen[word], S.seen[mark] = ui.COLLAPSED, ui.COLLAPSED, ui.COLLAPSED
   local p = S.place[g.id]
   tile.slot = at(S.inside, b, p and p[1] or 0, p and p[2] or 0, TILE_W, TILE_H)
@@ -256,7 +252,8 @@ local function newTile(g)
   S.tiles[g.id] = tile
 end
 local function newCut(cut)
-  local icon = pictureOf(cut) or "round"
+  if S.cuts[cut] then S.cuts[cut].w:RemoveFromParent() end
+  local icon = pictureOf(cut)
   local b = ui.rawButton(S.inside, ui.TILE, rgba(.05, .035, .022), ui.GLOW)
   local c = ui.frame(b)
   ui.gemImage(c, icon, { .75, .72, .66 }, TILE_W / 2, 30, 44)
@@ -265,7 +262,7 @@ local function newCut(cut)
   label:SetJustification(1); label:SetAutoWrapText(true)
   at(c, label, 2, 55, TILE_W - 4, 30)
   local count = caption(c, "", 2, 85, TILE_W - 4, 7, rgba(.45, .37, .27))
-  local tile = ui.register({ w = b, cut = cut, run = act.chooseCut, count = count })
+  local tile = ui.register({ w = b, cut = cut, icon = pictureOf(cut), run = act.chooseCut, count = count })
   tile.slot = at(S.inside, b, 0, 0, TILE_W, TILE_H)
   S.cuts[cut] = tile
   return tile
@@ -294,6 +291,7 @@ local SORTS = {
   quality = function(a, b) if a.q ~= b.q then return a.q > b.q end if a.weight ~= b.weight then return a.weight > b.weight end end,
   price = function(a, b) if a.price ~= b.price then return a.price > b.price end end }
 
+local function outdated(tile, cut) return not tile or tile.icon ~= pictureOf(cut) end
 -- which gems go where; the tiles themselves are built over the next frames
 local function layout()
   local gems, cuts, colourCount, listed, pasted = {}, {}, {}, 0, 0
@@ -332,7 +330,7 @@ local function layout()
   local y, col, heads, last = 0, 0, 0, nil
   if choosing then
     for i, cut in ipairs(list) do
-      local tile = S.cuts[cut] or newCut(cut)
+      local tile = outdated(S.cuts[cut], cut) and newCut(cut) or S.cuts[cut]
       say(tile.count, cuts[cut] .. (cuts[cut] == 1 and " gem" or " gems"))
       move(tile, (i - 1) % S.cols * (TILE_W + GAP), 26 + (i - 1) // S.cols * (TILE_H + GAP))
     end
@@ -349,7 +347,7 @@ local function layout()
         if name then heads = heads + 1; heading(heads, name .. "   " .. count[k], y); y = y + 26 end
       elseif col == S.cols then col, y = 0, y + TILE_H + GAP end
       S.place[g.id] = { col * (TILE_W + GAP), y }
-      if not S.tiles[g.id] then S.queue[#S.queue + 1] = g.id end
+      if outdated(S.tiles[g.id], g.cut) then S.queue[#S.queue + 1] = g.id end
       col = col + 1
     end
     if #gems > 0 then y = y + TILE_H + GAP end
@@ -870,47 +868,79 @@ local function learn(bench)
   S.dirty = true
 end
 
--- The first gem of a cut that has no picture: its shape is copied at once, and drawn from over the next frames.
-local function study(g)
-  local keeper = game.findShapes()
-  if not keeper then return end -- asked again in a later frame
-  local V, T = {}, {}
-  local ok, why = pcall(function()
-    local _, owner = findPlace()
-    local items = owner.SortedItemArray
-    for i = 1, #items do
-      if gemId(items[i]) == g.id then
-        if not keeper.GemMeshDatas:Contains(items[i][ITEM_ID]) then break end
-        local mesh = keeper.GemMeshDatas:Find(items[i][ITEM_ID]):get()
-        local corners, triangles = mesh.Vertices, mesh.Triangles
-        for j = 1, #corners do local v = corners[j]; V[j] = { v.X, v.Y, v.Z } end
-        for j = 1, #triangles do T[j] = triangles[j] end
-        break
-      end
+---------------------------------------------------------------- drawing the pictures of all cuts, in the background
+
+local job, nextLook, drawn = nil, 0, 0
+local tried = {} -- cuts drawn since the game was started, well or not: none is drawn twice
+local unwritable = false
+
+-- A cut that has no picture yet, those of the player's gems first. The game is asked each time, and nothing of its answer is kept.
+local function nextCut()
+  local own, other = {}, nil
+  for _, id in ipairs(S and S.ids or {}) do if known[id] then own[known[id].cut] = true end end
+  for _, method in ipairs(FindAllOf("BPPDA_Item_FacetMethod_C") or {}) do
+    local cut = alive(method) and nameOf(method)
+    if cut and not cut:find("^Default__") and not tried[cut] and pictureOf(cut) == NEUTRAL then
+      if own[cut] then return method, cut end
+      other = other or method
     end
-    if #T == 0 then error("this gem has no shape", 0) end
-  end)
-  if not ok then failed[g.cut] = true; log("no picture of the cut " .. g.cut .. ": " .. tostring(why)); return end
-  local name = ownFile(g.cut)
-  studying = { cut = g.cut, job = coroutine.create(function()
-    local long = drawer.draw(V, T, FOLDER .. "/icons/" .. name) / math.max(g.weight, .01) ^ (1 / 3)
-    local f = io.open(FOLDER .. "/icons/" .. name .. ".txt", "w")
-    if not f then error("cannot write", 0) end
-    local ok = f:write(string.format("%.3f", long), "\n", titleOf(g.cut), "\n")
-    if not (f:close() and ok) then os.remove(FOLDER .. "/icons/" .. name .. ".txt"); error("cannot write", 0) end
-  end) }
+  end
+  return other, other and nameOf(other)
 end
--- takes the tile out of the list of cuts, so that it is built with the new picture
-local function forgetCut(cut)
-  local tile = S.cuts[cut]
-  if tile then tile.w:RemoveFromParent(); S.cuts[cut] = nil; S.dirty = true end
+local function shapeOf(method)
+  local mesh, corners, triangles, V, T = method.FacetReferenceMesh, {}, {}, {}, {}
+  if not alive(mesh) then error("the game has no shape of it", 0) end
+  find("/Script/ProceduralMeshComponent.Default__KismetProceduralMeshLibrary"):GetSectionFromStaticMesh(mesh, 0, 0, corners, triangles, {}, {}, {})
+  for i, corner in ipairs(corners) do local v = corner:get(); V[i] = { v.X, v.Y, v.Z } end
+  for i, corner in ipairs(triangles) do T[i] = corner:get() end
+  return V, T
 end
-local function studyOn()
+local function save(file, data)
+  local f = io.open(FOLDER .. "/icons/" .. file, "wb")
+  if not f then return false end
+  local written = f:write(data)
+  return f:close() and written
+end
+-- gives the length, or nothing if the files cannot be written
+local function drawFiles(name, V, T)
+  local pictures, long = drawer.draw(V, T)
+  local ok = true
+  for _, part in ipairs(PARTS) do ok = ok and save(name .. part .. ".png", pictures[part]); coroutine.yield() end
+  if ok and save(name .. ".txt", string.format("%d %.3f\n", drawer.VERSION, long)) then return long end
+  for _, part in ipairs(PARTS) do os.remove(FOLDER .. "/icons/" .. name .. part .. ".png") end
+  os.remove(FOLDER .. "/icons/" .. name .. ".txt")
+end
+local function startDrawing(now)
+  if unwritable or now < nextLook then return end
+  nextLook = now + 5
+  local method, cut = nextCut()
+  if not method then
+    if drawn > 0 then log("drew pictures of " .. drawn .. " cuts"); drawn = 0 end
+    return
+  end
+  nextLook, tried[cut] = 0, true
+  local ok, V, T = pcall(shapeOf, method)
+  if not ok then log("no picture of the cut " .. cut .. ": " .. tostring(V)) return end
+  local name = fileOf(cut)
+  job = { cut = cut, name = name, run = coroutine.create(function() return drawFiles(name, V, T) end) }
+end
+-- A job has only numbers in it and nothing of the game, so it goes on after a new level is loaded.
+local function draw(now)
   local stop = os.clock() + .004
-  while studying and os.clock() < stop do
-    local ok, why = coroutine.resume(studying.job)
-    if not ok then failed[studying.cut] = true; log("no picture of the cut " .. studying.cut .. ": " .. tostring(why)); studying = nil
-    elseif coroutine.status(studying.job) == "dead" then log("drew a picture of the cut " .. studying.cut); forgetCut(studying.cut); studying = nil end
+  if not job then startDrawing(now) end
+  while job and os.clock() < stop do
+    local ok, long = coroutine.resume(job.run)
+    if not ok then log("no picture of the cut " .. job.cut .. ": " .. tostring(long)); job = nil
+    elseif coroutine.status(job.run) == "dead" then
+      if long then
+        lengths[job.name], drawn = long, drawn + 1
+        if S then
+          for _, part in ipairs(PARTS) do S.pictures[job.name .. part] = nil end -- may be a plain one, shown instead of a damaged one
+          S.dirty = true
+        end
+      else unwritable = true; log("pictures of cuts cannot be saved in " .. PICTURES .. ". Is the disk full? Plain ones are shown instead.") end
+      job = nil
+    end
   end
 end
 
@@ -937,6 +967,7 @@ local function tick()
     pc_, nextPc = pc, 0
     if S then S.pc = pc end
   end
+  try("drawing pictures", draw, now)
   if S then
     for _, b in ipairs(ui.clicks()) do
       if S.ready or not S.open then
@@ -974,17 +1005,7 @@ local function tick()
     S.scrollFor = S.scrollFor - 1
     if S.scrollFor <= 0 then S.scrollTo = nil end
   end
-  if studying then studyOn() end
-  local later = {}
-  for _ = 1, math.min(8, #S.queue) do
-    local id = table.remove(S.queue, 1)
-    if not S.tiles[id] then
-      if pictureOf(known[id].cut) then newTile(known[id])
-      else later[#later + 1] = id; if not studying then study(known[id]) end end
-    end
-    S.marks = true
-  end
-  for _, id in ipairs(later) do S.queue[#S.queue + 1] = id end
+  for _ = 1, math.min(8, #S.queue) do newTile(known[table.remove(S.queue, 1)]); S.marks = true end
   S.ready = true
   if S.marks then
     S.marks = false
@@ -998,8 +1019,8 @@ end
 
 loadSettings()
 RegisterLoadMapPreHook(function() -- everything from the old level is gone, and another save may be loaded
-  S, pc_, broken, studying = nil, nil, nil, nil
-  known, failed = {}, {}
+  S, pc_, broken = nil, nil, nil
+  known = {}
 end)
 local mine = game.onlyCopy()
 LoopInGameThreadWithDelay(1, function()
