@@ -57,6 +57,12 @@ function pictures(t)
   walk(t.w, function(w) if w.tex and (w.tex:find('/cut%-') or w.tex:find('/ui%-gem')) then files[#files + 1] = w.tex:match('[^/]+$') end end, 0, 0, true)
   return files
 end
+-- how large the gem on a tile is shown
+function image_size(t)
+  local size = 0
+  walk(t.w, function(w) if w.tex and pictures({ w = w })[1] then size = math.max(size, w.slot.w) end end, 0, 0, true)
+  return size
+end
 -- the button that shows this picture
 function button_with(picture)
   local found

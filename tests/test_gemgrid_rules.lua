@@ -363,3 +363,50 @@ at_the_bench()
 run(60)
 press(label('All cuts')); run(5)
 assert(tile('Oval Rose'))
+
+---- test: the size on a tile is that of the gem's own shape, whatever it weighs
+local function side(grams) return image_size(tile('/' .. grams .. ' g')) end
+local function shaped(grams, number, x, y, z)
+  local gem = add_gem('Perfect Diamond Pear Cut', number, true)
+  gem[DETAILS].kv.NetWeight = grams
+  mesh_of(gem).Vertices = { { X = -x / 2, Y = 0, Z = 0 }, { X = x / 2, Y = 1, Z = z }, { X = 0, Y = y, Z = 1 } }
+end
+at_the_bench()
+shaped('70.1', 901, 2, 5, 1)
+shaped('3.3', 902, 5, 2, 1)
+shaped('70.2', 903, 2, 3, 9)
+run(60)
+assert(side('70.1') == side('3.3'), 'the longer side counts, along x or y')
+assert(side('70.2') < side('70.1'), 'the height does not')
+assert(math.abs(side('70.1') - (17 + 45 * (5 / 7.75) ^ .75)) < .01, side('70.1'))
+
+---- test: a gem without a readable shape gets a size by its weight
+at_the_bench()
+expect_log('size of a gem')
+add_gem('Perfect Diamond Pear Cut', 901)[DETAILS].kv.NetWeight = '3.3'
+add_gem('Perfect Diamond Pear Cut', 902)[DETAILS].kv.NetWeight = '70.1'
+add_gem('Perfect Diamond Pear Cut', 903, true)[DETAILS].kv.NetWeight = '70.2' -- all corners in one place
+local broken = add_gem('Perfect Diamond Pear Cut', 904, true)
+broken[DETAILS].kv.NetWeight = '70.3'
+mesh_of(broken).Vertices = nil
+run(60)
+local function side(grams) return image_size(tile('/' .. grams .. ' g')) end
+assert(side('3.3') < side('70.1') and side('70.1') < 62, side('3.3') .. ' and ' .. side('70.1'))
+assert(math.abs(side('70.2') - side('70.1')) < .1 and math.abs(side('70.3') - side('70.1')) < .1)
+
+---- test: many gems are not all measured in one frame
+at_the_bench()
+local clock, spent = os.clock, 0
+os.clock = function() return clock() + spent end
+for key, mesh in pairs(MESH) do
+  MESH[key] = setmetatable({}, { __index = function(_, k)
+    if k == 'Vertices' then spent = spent + .002 end
+    return mesh[k]
+  end })
+end
+for _ = 1, 200 do
+  local before = spent
+  run(1)
+  assert(spent - before < .007, spent - before .. ' s in one frame')
+end
+assert(#tiles() == 106 and spent > .2, #tiles() .. ' tiles')

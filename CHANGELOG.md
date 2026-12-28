@@ -1,5 +1,8 @@
 # Changelog
 
+## GemGrid Unreleased
+- The size of each gem comes from its own shape, so gems compare as they really do. The size used to be estimated from weight and cut, which was up to a fifth off for some cuts.
+
 ## GemGrid 1.0.5
 - All cuts have a picture, also those that a game update adds. The mod draws them on your PC from the shapes in the game's files, once, in the first seconds of play. Until then gems are shown as plain discs.
 - Crowns and butterflies are drawn upright, no longer on their side.

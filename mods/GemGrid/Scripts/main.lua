@@ -15,6 +15,7 @@ local PLACES = {
   bench = { x = 40, y = 372, min = 4, max = 18, open = "open", cols = "cols", button = { 436, 382, 96, 30 } },
   inventory = { x = 126, y = 338, min = 4, max = 6, open = "invopen", cols = "invcols", button = { 646, 366, 84, 28 } } }
 local SHAPE_PATIENCE = 120 -- frames: how long to wait for the shapes of the gems, before showing them without
+local LEARN_TIME = .004 -- seconds of a frame for reading gems not seen before
 local TILE_W, TILE_H, GAP = 92, 100, 5
 local HOLD_COLS = 5 -- while carrying a gem: as wide as the game's own list
 local HOLD_ALPHA = 0.25 -- and this visible: 1 solid, 0 invisible
@@ -111,10 +112,24 @@ local function mineralOf(lib, pc, row)
 end
 local function withoutCut(s) return (s:gsub(" Cut$", ""):gsub(" Cut (%u+)$", " %1")) end
 local function nameOf(method) return (method:GetFName():ToString():gsub("^FacetMethod_", "")) end
--- the game's own name for the cut of a gem, which comes with its shape
-local function cutOf(shapes, item)
-  if not shapes or not shapes:Contains(item[ITEM_ID]) then return end
-  local method = shapes:Find(item[ITEM_ID]):get().DA_Item
+-- what the game keeps of a gem beside the item: its corners, and its cut
+local function gemShape(shapes, item)
+  if shapes and shapes:Contains(item[ITEM_ID]) then return shapes:Find(item[ITEM_ID]):get() end
+end
+-- the longer side of a gem seen from above, in units of the game
+local function sideOf(shape)
+  local corners, x0, x1, y0, y1 = shape.Vertices, math.huge, -math.huge, math.huge, -math.huge
+  for i = 1, #corners do
+    local corner = corners[i]
+    local x, y = corner.X, corner.Y
+    x0, x1, y0, y1 = math.min(x0, x), math.max(x1, x), math.min(y0, y), math.max(y1, y)
+  end
+  local side = math.max(x1 - x0, y1 - y0)
+  return side > 0 and side or nil
+end
+-- the game's own name for the cut of a gem
+local function cutOf(shape)
+  local method = shape.DA_Item
   if not alive(method) then return end
   local key, title = nameOf(method), withoutCut(method.Name:ToString())
   if title ~= "" then titles[key] = title end
@@ -138,14 +153,16 @@ local function describe(lib, pc, item, id, shapes)
   local paste = d.JewelryImitation ~= nil
   if paste then mineral, written = stone.name, full:match("·%s*(.+)$") or full end
   written = withoutCut(written)
-  local cut = try("cut of a gem", cutOf, shapes, item)
+  local shape = try("shape of a gem", gemShape, shapes, item)
+  local cut = shape and try("cut of a gem", cutOf, shape)
   if cut and written ~= "" then
     keys[written] = (keys[written] == nil or keys[written] == cut) and cut
     titles[cut] = titles[cut] or written
   end
   local fam, hue = game.family(stone.color)
   if fam == "Red" and hue < 180 then hue = hue + 360 end
-  return { id = id, full = full, mineral = mineral, cut = cut, written = not cut and (written ~= "" and written or "Other") or nil, paste = paste, q = paste and 0 or q, weight = tonumber(d.NetWeight) or 0, price = tonumber(item[PRICE]) or 0, color = stone.color, family = fam, hue = hue }
+  return { id = id, full = full, mineral = mineral, cut = cut, written = not cut and (written ~= "" and written or "Other") or nil, paste = paste, q = paste and 0 or q, weight = tonumber(d.NetWeight) or 0, price = tonumber(item[PRICE]) or 0, color = stone.color, family = fam, hue = hue,
+    side = shape and try("size of a gem", sideOf, shape) }
 end
 
 ---------------------------------------------------------------- widgets
@@ -229,7 +246,8 @@ local function newTile(g)
     plain(c, "ui-tint", 1, TILE_H - 46, TILE_W - 2, 45, rgba(q[1], q[2], q[3], .34)) -- the quality, like the rows of the game's list
     at(c, box(c, rgba(q[1], q[2], q[3])), 1, TILE_H - 3, TILE_W - 2, 2)
   end
-  local side = long * (math.max(g.weight, .1) / DENSITY) ^ (1 / 3) -- the gem's longer side; a pear of 118 g has 7.7
+  -- a pear of 118 g has 7.7; without a shape it is estimated from the cut and the weight
+  local side = g.side or long * (math.max(g.weight, .1) / DENSITY) ^ (1 / 3)
   ui.gemImage(c, icon, g.color, TILE_W / 2, 35, math.min(62, 17 + 45 * (side / 7.75) ^ .75))
   ui.gemImage(c, icon .. "-side", g.color, TILE_W - 13, 11, 22)
   local name = g.paste and g.mineral .. " (paste)" or g.mineral
@@ -851,16 +869,21 @@ local function refresh(bench)
   S.used, S.chosen = used, chosen
   if S.sign ~= sign then S.sign, S.marks, S.dirty = sign, true, true end
 end
--- names, weights and colours of gems not seen before, a few in each frame
+-- names, weights, colours and sizes of gems not seen before, as many in each frame as there is time for
 local function learn(bench)
   local keeper = game.findShapes()
   if not keeper and S.shapeless < SHAPE_PATIENCE then S.shapeless = S.shapeless + 1; return end
-  local want = {}
-  for i = 1, math.min(12, #S.waiting) do want[table.remove(S.waiting)] = true end
+  local want, stop = {}, nil
+  for _, id in ipairs(S.waiting) do want[id] = true end
+  S.waiting = {}
   local lib, items, shapes = find(game.LIB), bench.SortedItemArray, keeper and keeper.GemMeshDatas
   for i = 1, #items do
     local id = gemId(items[i])
-    if want[id] then known[id] = try("a gem could not be read", describe, lib, S.pc, items[i], id, shapes) or { id = id, full = "Unknown gem", mineral = "Unknown", written = "Other", q = 1, weight = 1, price = 0, color = { .5, .5, .5 }, family = "White", hue = 0 } end
+    if want[id] then
+      stop = stop or os.clock() + LEARN_TIME -- from the first one on, so that each frame gets at least one done
+      if os.clock() >= stop then S.waiting[#S.waiting + 1] = id
+      else known[id] = try("a gem could not be read", describe, lib, S.pc, items[i], id, shapes) or { id = id, full = "Unknown gem", mineral = "Unknown", written = "Other", q = 1, weight = 1, price = 0, color = { .5, .5, .5 }, family = "White", hue = 0 } end
+    end
   end
   -- a gem without a shape goes with those that have one and are written the same
   for _, g in pairs(known) do if g.written then g.cut = keys[g.written] or g.written end end
