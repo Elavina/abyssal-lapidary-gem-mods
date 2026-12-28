@@ -1,13 +1,13 @@
 """Packs the mods. Needs Python 3.10+ and nothing else.
 
-    python tools/build.py                        dist/<mod>-<version>.zip, ready to unpack into ue4ss/Mods
-    python tools/build.py --workshop "1.0.3: …"  also dist/workshop/<mod>/, ready for SteamCMD, with this change note
+    python tools/build.py    dist/<mod>-<version>.zip, ready to unpack into ue4ss/Mods
+                             dist/workshop/<mod>/, ready for SteamCMD, with the change note from CHANGELOG.md
 
 Only the owner of a Workshop item can update it. To publish a copy of your own, change its "id" in workshop/items.json
 to "0": SteamCMD then makes a new item and writes its number into the .vdf file.
 """
-import argparse
 import json
+import re
 import shutil
 import zipfile
 from pathlib import Path
@@ -32,7 +32,17 @@ def pack(name: str, version: str) -> Path:
     return target
 
 
-def workshop(name: str, item: dict, note: str) -> Path:
+def note_of(name: str, version: str) -> str:
+    """The text under the heading of this version. A heading can name two mods: "GemGrid 1.0.1 and MeleeStones 1.0.1"."""
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    for section in re.split(r"^## ", changelog, flags=re.MULTILINE)[1:]:
+        heading, _, text = section.partition("\n")
+        if f"{name} {version}" in heading.strip().split(" and ") and text.strip():
+            return text.strip()
+    raise SystemExit(f'CHANGELOG.md has no text under a heading "## {name} {version}"')
+
+
+def workshop(name: str, version: str, item: dict) -> Path:
     source, target = ROOT / "workshop" / name, DIST / "workshop" / name
     if target.exists():
         shutil.rmtree(target)
@@ -43,6 +53,8 @@ def workshop(name: str, item: dict, note: str) -> Path:
         shutil.copy(file, copy)
     (mods / "mods.txt").write_text(f"{name} : 1\n", encoding="utf-8")
     shutil.copy(source / "preview.jpg", target)
+    note = note_of(name, version)
+    (target / "note.md").write_text(note + "\n", encoding="utf-8")  # for the GitHub release
     description = (source / "description.txt").read_text(encoding="utf-8")
     fields = {
         "appid": APP,
@@ -52,7 +64,7 @@ def workshop(name: str, item: dict, note: str) -> Path:
         "visibility": "0" if item["id"] != "0" else "2",  # a new item starts hidden
         "title": item["title"],
         "description": description,
-        "changenote": note,
+        "changenote": f"{version}\n{note}".replace('"', "'"),
     }
     for key, value in fields.items():
         if '"' in value:
@@ -63,9 +75,6 @@ def workshop(name: str, item: dict, note: str) -> Path:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Packs the mods.")
-    parser.add_argument("--workshop", metavar="NOTE", help="also prepare the Workshop upload, with this change note")
-    note = parser.parse_args().workshop
     DIST.mkdir(exist_ok=True)
     items = json.loads((ROOT / "workshop" / "items.json").read_text(encoding="utf-8"))
     for name, item in items.items():
@@ -74,8 +83,7 @@ def main() -> None:
         if f'local VERSION = "{version}"' not in code or not code.startswith(f"-- {name} {version} "):
             raise SystemExit(f"{name}: mod.json, the first line of Scripts/main.lua and VERSION in it must name the same version")
         print(pack(name, version))
-        if note:
-            print(f'steamcmd +login <account> +workshop_build_item "{workshop(name, item, note)}" +quit')
+        print(workshop(name, version, item))
 
 
 if __name__ == "__main__":
