@@ -13,13 +13,17 @@
 
 local VERSION = "1.0.4"
 local MAX_GRAMS = 2 -- the hard limit, whatever SIZES says
-local PICKUP_TIME, HAND_PATIENCE = .8, .5 -- seconds: for a stone to show up in hand, and for the hand to be empty before it counts as put down
-local REPEAT_DELAY, REPEAT_PATIENCE = .12, 1.5 -- seconds: from placing a stone to the next, and how long to wait for the hand to be free
-local EVERY = { player = 1, bench = .05 } -- seconds between two looks at: the player, the bench
-local GRID_PATIENCE = .4 -- seconds: for GemGrid's panel to come, before the stones get a window of their own
-local SIZES = { .5, 1, 2 } -- grams
+local PICKUP_TIME, HAND_PATIENCE = 0.8, 0.5 -- seconds: for a stone to show up in hand, and for the hand to be empty before it counts as put down
+local REPEAT_DELAY, REPEAT_PATIENCE = 0.12, 1.5 -- seconds: from placing a stone to the next, and how long to wait for the hand to be free
+local EVERY = { player = 1, bench = 0.05 } -- seconds between two looks at: the player, the bench
+local GRID_PATIENCE = 0.4 -- seconds: for GemGrid's panel to come, before the stones get a window of their own
+local SIZES = { 0.5, 1, 2 } -- grams
 -- the name here, the picture, and the name of the cut in the game's files, which is the same in every language
-local CUTS = { { "Round Brilliant", "round", "FacetMethod_RoundBrilliant" }, { "Princess", "princess", "FacetMethod_Princess" }, { "Marquise", "marquise", "FacetMethod_Marquise" } }
+local CUTS = {
+  { "Round Brilliant", "round", "FacetMethod_RoundBrilliant" },
+  { "Princess", "princess", "FacetMethod_Princess" },
+  { "Marquise", "marquise", "FacetMethod_Marquise" },
+}
 local BASICS = { "Diamond", "Ruby", "Sapphire", "Emerald" } -- always offered, as far as the game has them
 local X, Y, WIDTH, HEIGHT = 590, 96, 400, 236 -- the place of its own window on a 1920 x 1080 page
 
@@ -28,13 +32,18 @@ local MODIFIERS = "Modifiers_49_3134AC55490079CA4C4E66A24A83A787"
 local IDENTITY = "/Script/GCMC.Default__JewelryGemIdentityLibrary"
 local MINERALS = "/Game/AGCMC/OreAndGem/DT_MineralMaterial.DT_MineralMaterial"
 local SESSION = "/Game/AGCMC/OreAndGem/Adornment/BP_AdornmentEditSession.BP_AdornmentEditSession_C"
-local FOLDER = (debug.getinfo(1, "S").source:gsub("^@", "")):match("^(.*)[\\/][Ss]cripts[\\/]") or "ue4ss/Mods/MeleeStones"
+local FOLDER = (debug.getinfo(1, "S").source:gsub("^@", "")):match("^(.*)[\\/][Ss]cripts[\\/]")
+  or "ue4ss/Mods/MeleeStones"
 local PICTURES = FOLDER .. "/icons/" -- for the engine, which takes this path as it is
 -- UE4SS gives the path in UTF-8, but Lua opens files in the letters of the player's Windows: with Steam in a folder such as D:\游戏 it
 -- finds nothing. The game runs in the folder of its exe, and the rest of the way from there has plain letters only.
 do
   local here = io.open(FOLDER .. "/Scripts/main.lua", "r")
-  if here then here:close() else FOLDER = FOLDER:match("^.*[\\/][Ww]in64[\\/](.*)$") or FOLDER end
+  if here then
+    here:close()
+  else
+    FOLDER = FOLDER:match("^.*[\\/][Ww]in64[\\/](.*)$") or FOLDER
+  end
 end
 
 local game = dofile(FOLDER .. "/Scripts/game.lua")("MeleeStones")
@@ -42,40 +51,60 @@ local log, once, alive, find, try, gemId = game.log, game.once, game.alive, game
 local ITEM_ID, DETAILS, PRICE = game.ITEM_ID, game.DETAILS, game.PRICE
 
 local S, broken -- S: everything about the open panel
-local ui = dofile(FOLDER .. "/Scripts/panel.lua")(game, PICTURES, function() return S end)
+local ui = dofile(FOLDER .. "/Scripts/panel.lua")(game, PICTURES, function()
+  return S
+end)
 local rgba, at, box, text, plain, show, say, tint = ui.rgba, ui.at, ui.box, ui.text, ui.plain, ui.show, ui.say, ui.tint
 local WHITE, GOLD, BRASS, CLEAR = ui.WHITE, ui.GOLD, ui.BRASS, ui.CLEAR
-local UNAVAILABLE = rgba(0, 0, 0, .7) -- over a cut that you own no gem of
+local UNAVAILABLE = rgba(0, 0, 0, 0.7) -- over a cut that you own no gem of
 
 ---------------------------------------------------------------- settings (kept in this mod's folder)
 
 local set = { open = false, cut = 1, size = 2, mineral = "Diamond", again = true }
 local function loadSettings()
   local f = io.open(FOLDER .. "/settings.txt", "r")
-  if not f then return end
+  if not f then
+    return
+  end
   for line in f:lines() do
     local k, v = line:match("^(%a+)=([%w_]+)")
-    if k == "open" or k == "again" then set[k] = v == "true"
-    elseif k == "cut" then set.cut = math.max(1, math.min(#CUTS, math.floor(tonumber(v) or 1)))
-    elseif k == "size" then set.size = math.max(1, math.min(#SIZES, math.floor(tonumber(v) or 2)))
-    elseif k == "mineral" then set.mineral = v end
+    if k == "open" or k == "again" then
+      set[k] = v == "true"
+    elseif k == "cut" then
+      set.cut = math.max(1, math.min(#CUTS, math.floor(tonumber(v) or 1)))
+    elseif k == "size" then
+      set.size = math.max(1, math.min(#SIZES, math.floor(tonumber(v) or 2)))
+    elseif k == "mineral" then
+      set.mineral = v
+    end
   end
   f:close()
 end
 local function saveSettings()
   local f = io.open(FOLDER .. "/settings.txt", "w")
-  if not f then once("settings could not be saved") return end
-  for _, k in ipairs({ "open", "cut", "size", "mineral", "again" }) do f:write(k, "=", tostring(set[k]), "\n") end
+  if not f then
+    once("settings could not be saved")
+    return
+  end
+  for _, k in ipairs({ "open", "cut", "size", "mineral", "again" }) do
+    f:write(k, "=", tostring(set[k]), "\n")
+  end
   f:close()
 end
 
 ---------------------------------------------------------------- where we are
 
 local pc_, nextPc = nil, 0
-local function findBench() return game.findBench(pc_) end
-local function findShapes() return game.findShapes() or error("the game's gem shapes were not found", 0) end
+local function findBench()
+  return game.findBench(pc_)
+end
+local function findShapes()
+  return game.findShapes() or error("the game's gem shapes were not found", 0)
+end
 -- The gem list and its window may be hidden by GemGrid.
-local function gridIsThere() return game.present("GemGrid") end
+local function gridIsThere()
+  return game.present("GemGrid")
+end
 
 ---------------------------------------------------------------- what can be made
 
@@ -85,38 +114,70 @@ local function stock(bench)
   local models, minerals, order = {}, {}, {}
   for i = 1, #items do
     local item, d, full = items[i], {}, {}
-    item[DETAILS]:ForEach(function(k, v) d[k:get():ToString()] = v:get():ToString() end)
+    item[DETAILS]:ForEach(function(k, v)
+      d[k:get():ToString()] = v:get():ToString()
+    end)
     if d.MineralRowName and not d.JewelryImitation and shapes:Contains(item[ITEM_ID]) then
       local weight = tonumber(d.NetWeight) or 0
       local method = shapes:Find(item[ITEM_ID]):get().DA_Item
       local key, name = alive(method) and method:GetFName():ToString() or nil, ""
-      if not key then lib:GetNameFromItemData(item, pc_, full); name = full.Name and full.Name:ToString() or "" end
+      if not key then
+        lib:GetNameFromItemData(item, pc_, full)
+        name = full.Name and full.Name:ToString() or ""
+      end
       for n, cut in ipairs(CUTS) do
-        local same = key == cut[3] or not key and name:find(" " .. cut[1] .. " Cut", 1, true) and not name:find("Double", 1, true)
+        local same = key == cut[3]
+          or not key and name:find(" " .. cut[1] .. " Cut", 1, true) and not name:find("Double", 1, true)
         if weight > 0 and same and (not models[n] or weight > models[n].weight) then
           models[n] = { id = gemId(item), weight = weight }
         end
       end
-      if not minerals[d.MineralRowName] then minerals[d.MineralRowName] = { row = d.MineralRowName, donor = gemId(item) }; order[#order + 1] = minerals[d.MineralRowName] end
+      if not minerals[d.MineralRowName] then
+        minerals[d.MineralRowName] = { row = d.MineralRowName, donor = gemId(item) }
+        order[#order + 1] = minerals[d.MineralRowName]
+      end
     end
   end
   for _, row in ipairs(BASICS) do
-    if not minerals[row] then minerals[row] = { row = row }; order[#order + 1] = minerals[row] end
+    if not minerals[row] then
+      minerals[row] = { row = row }
+      order[#order + 1] = minerals[row]
+    end
   end
   local rows, known = find(MINERALS), {}
   for _, m in ipairs(order) do
-    local row = try("mineral " .. m.row, function() return rows:FindRow(m.row) end)
+    local row = try("mineral " .. m.row, function()
+      return rows:FindRow(m.row)
+    end)
     if row then
       local c = row.Color
       m.color, m.name = { c.R, c.G, c.B }, row.MineralName:ToString()
       m.family, m.hue = game.family(m.color)
       known[#known + 1] = m
-    else once("the game has no mineral called " .. m.row) end
+    else
+      once("the game has no mineral called " .. m.row)
+    end
   end
-  local rank = { Red = 1, Pink = 2, Orange = 3, Yellow = 4, Green = 5, Teal = 6, ["Light blue"] = 7, Blue = 8, Purple = 9, Brown = 10, White = 0 }
+  local rank = {
+    Red = 1,
+    Pink = 2,
+    Orange = 3,
+    Yellow = 4,
+    Green = 5,
+    Teal = 6,
+    ["Light blue"] = 7,
+    Blue = 8,
+    Purple = 9,
+    Brown = 10,
+    White = 0,
+  }
   table.sort(known, function(a, b)
-    if a.family ~= b.family then return rank[a.family] < rank[b.family] end
-    if a.hue ~= b.hue then return a.hue < b.hue end
+    if a.family ~= b.family then
+      return rank[a.family] < rank[b.family]
+    end
+    if a.hue ~= b.hue then
+      return a.hue < b.hue
+    end
     return a.row < b.row
   end)
   return models, known
@@ -125,11 +186,17 @@ end
 ---------------------------------------------------------------- making one stone
 
 local step = "" -- how far it came, for the log
-local function note(s) step = s end
+local function note(s)
+  step = s
+end
 
 local function itemOf(bench, id)
   local items = bench.SortedItemArray
-  for i = 1, #items do if gemId(items[i]) == id then return items[i] end end
+  for i = 1, #items do
+    if gemId(items[i]) == id then
+      return items[i]
+    end
+  end
 end
 
 local pending -- { guid = {A,B,C,D}, id = text }: the stone that was made last, as long as it is not in the piece
@@ -140,22 +207,40 @@ local LENT_FILE, LENT_MAX = FOLDER .. "/lent.txt", 5000
 local lent = {}
 local function loadLent()
   local f = io.open(LENT_FILE, "r")
-  if not f then return end
+  if not f then
+    return
+  end
   local ids = {}
-  for line in f:lines() do if line:find("^%x+$") then ids[#ids + 1] = line end end
+  for line in f:lines() do
+    if line:find("^%x+$") then
+      ids[#ids + 1] = line
+    end
+  end
   f:close()
-  for i = math.max(1, #ids - LENT_MAX + 1), #ids do lent[ids[i]] = true end
-  if #ids <= 2 * LENT_MAX then return end
+  for i = math.max(1, #ids - LENT_MAX + 1), #ids do
+    lent[ids[i]] = true
+  end
+  if #ids <= 2 * LENT_MAX then
+    return
+  end
   f = io.open(LENT_FILE, "w")
-  if not f then return end
-  for i = #ids - LENT_MAX + 1, #ids do f:write(ids[i], "\n") end
+  if not f then
+    return
+  end
+  for i = #ids - LENT_MAX + 1, #ids do
+    f:write(ids[i], "\n")
+  end
   f:close()
 end
 local function rememberLent(id)
   lent[id] = true
   local f = io.open(LENT_FILE, "a")
-  if not f then once("the list of lent stones could not be saved") return end
-  f:write(id, "\n"); f:close()
+  if not f then
+    once("the list of lent stones could not be saved")
+    return
+  end
+  f:write(id, "\n")
+  f:close()
 end
 
 local store_ -- the inventory
@@ -163,29 +248,51 @@ local function store()
   if not alive(store_) then
     store_ = nil
     for _, o in ipairs(FindAllOf("BP_CharacterSubsystem_C") or {}) do
-      if alive(o) and not o:GetFullName():find("Default__", 1, true) then store_ = o break end
+      if alive(o) and not o:GetFullName():find("Default__", 1, true) then
+        store_ = o
+        break
+      end
     end
-    if not store_ then error("the inventory was not found", 0) end
+    if not store_ then
+      error("the inventory was not found", 0)
+    end
   end
   return store_
 end
 local function bag() -- the list of faceted gems in it
   local gems
-  store().Items:ForEach(function(k, v) if k:get() == game.GEMS then gems = v:get()[BAG] return true end end)
-  if not gems then error("the inventory has no gems", 0) end
+  store().Items:ForEach(function(k, v)
+    if k:get() == game.GEMS then
+      gems = v:get()[BAG]
+      return true
+    end
+  end)
+  if not gems then
+    error("the inventory has no gems", 0)
+  end
   return gems
 end
 local function inBag(id)
   local gems = bag()
-  for i = 1, #gems do if gemId(gems[i]) == id then return gems[i] end end
+  for i = 1, #gems do
+    if gemId(gems[i]) == id then
+      return gems[i]
+    end
+  end
 end
 -- Takes a stone back that is still in the inventory, and its shape. One that is not in there any more was placed: that one stays.
 local function settle(p)
-  if not p then return end
+  if not p then
+    return
+  end
   return try("taking back a stone", function()
-    if not inBag(p.id) then return false end
+    if not inBag(p.id) then
+      return false
+    end
     store():TryTakeItemByGuid(p.guid, game.GEMS, false, {}, {})
-    if inBag(p.id) then error("the stone is still in the inventory", 0) end
+    if inBag(p.id) then
+      error("the stone is still in the inventory", 0)
+    end
     findShapes():RemoveMeshData(p.guid)
     return true
   end)
@@ -195,23 +302,41 @@ local function sweep()
   local gems, left = bag(), {}
   for i = 1, #gems do
     local paste = false
-    if lent[gemId(gems[i])] then gems[i][DETAILS]:ForEach(function(k) if k:get():ToString() == "JewelryImitation" then paste = true return true end end) end
-    if paste then local g = gems[i][ITEM_ID]; left[#left + 1] = { id = gemId(gems[i]), guid = { A = g.A, B = g.B, C = g.C, D = g.D } } end
+    if lent[gemId(gems[i])] then
+      gems[i][DETAILS]:ForEach(function(k)
+        if k:get():ToString() == "JewelryImitation" then
+          paste = true
+          return true
+        end
+      end)
+    end
+    if paste then
+      local g = gems[i][ITEM_ID]
+      left[#left + 1] = { id = gemId(gems[i]), guid = { A = g.A, B = g.B, C = g.C, D = g.D } }
+    end
   end
-  for _, p in ipairs(left) do settle(p) end
-  if #left > 0 then log("took " .. #left .. " left over stones out of the inventory") end
+  for _, p in ipairs(left) do
+    settle(p)
+  end
+  if #left > 0 then
+    log("took " .. #left .. " left over stones out of the inventory")
+  end
 end
 
 -- The steps the game itself takes for a paste stone of a design: a shape under a new number, and item data marked as paste for it.
 local function make(bench, pawn, model, mineral, grams, cutName)
   grams = math.min(grams, MAX_GRAMS)
   local source = itemOf(bench, model.id)
-  if not source then error("the gem to copy from is gone", 0) end
+  if not source then
+    error("the gem to copy from is gone", 0)
+  end
   local keeper = findShapes()
 
   note("copying the item data")
   local draft = StaticConstructObject(find(SESSION), find("/Engine/Transient")) -- only a place to work on the copy, belongs to nobody
-  if not alive(draft) then error("no place for the copy", 0) end
+  if not alive(draft) then
+    error("no place for the copy", 0)
+  end
   draft.OriginalItem = source
   local item = draft.OriginalItem
   local new = find("/Script/Engine.Default__KismetGuidLibrary"):NewGuid()
@@ -219,17 +344,23 @@ local function make(bench, pawn, model, mineral, grams, cutName)
   local g = item[ITEM_ID]
   g.A, g.B, g.C, g.D = guid.A, guid.B, guid.C, guid.D
   local id = gemId(item)
-  if id == model.id or not id:find("[^0]") or gemId(source) ~= model.id then error("the copy is not separate from the gem", 0) end
+  if id == model.id or not id:find("[^0]") or gemId(source) ~= model.id then
+    error("the copy is not separate from the gem", 0)
+  end
 
   note("copying the shape")
   pending = { guid = guid, id = id }
   local shapes = keeper.GemMeshDatas
-  local ok, why = pcall(function() keeper:SaveMeshData(item[ITEM_ID], shapes:Find(source[ITEM_ID]):get()) end)
+  local ok, why = pcall(function()
+    keeper:SaveMeshData(item[ITEM_ID], shapes:Find(source[ITEM_ID]):get())
+  end)
   if not ok then
     note("the game did not do it (" .. tostring(why) .. "), adding it directly")
     shapes:Add(item[ITEM_ID], shapes:Find(source[ITEM_ID]):get())
   end
-  if not shapes:Contains(item[ITEM_ID]) then error("the shape was not kept", 0) end
+  if not shapes:Contains(item[ITEM_ID]) then
+    error("the shape was not kept", 0)
+  end
   local mesh = shapes:Find(item[ITEM_ID]):get()
 
   note("mineral")
@@ -240,36 +371,53 @@ local function make(bench, pawn, model, mineral, grams, cutName)
     mesh.MineralMaterial = find(MINERALS):FindRow(mineral.row)
     local at = {}
     find(game.LIB):GetIndexFromMaterialName(FName(mineral.row), pc_, at)
-    if at["Material Index"] then mesh.MineralMaterial.MaterialIndex = at["Material Index"] end
+    if at["Material Index"] then
+      mesh.MineralMaterial.MaterialIndex = at["Material Index"]
+    end
   end
   mesh.MineralRowName = FName(mineral.row)
 
   note("size")
   local corners, scale = mesh.Vertices, (grams / model.weight) ^ (1 / 3)
   local n = #corners
-  if n < 12 then error("the shape has no corners", 0) end
-  for i = 1, n do local v = corners[i]; v.X, v.Y, v.Z = v.X * scale, v.Y * scale, v.Z * scale end
+  if n < 12 then
+    error("the shape has no corners", 0)
+  end
+  for i = 1, n do
+    local v = corners[i]
+    v.X, v.Y, v.Z = v.X * scale, v.Y * scale, v.Z * scale
+  end
 
   note("marking it as paste")
   local d = item[DETAILS]
   d:Add("MineralRowName", mineral.row)
   d:Add("NetWeight", string.format("%.6f", grams))
   local made, pairs_, marked = {}, {}, nil
-  ok, why = pcall(function() pawn.AdornmentEditSession:MakeImitationGem(item, mesh, made) end)
+  ok, why = pcall(function()
+    pawn.AdornmentEditSession:MakeImitationGem(item, mesh, made)
+  end)
   marked = ok and made[DETAILS]
   if type(marked) ~= "table" then
     note("the bench did not do it (" .. tostring(why) .. "), asking the library")
     marked = find(IDENTITY):MakeNamedImitationGemDetails(d, FText(mineral.name), FText(cutName .. " Cut"))
   end
-  if type(marked) ~= "table" then error("the game made no paste stone", 0) end
-  for k, v in pairs(marked) do pairs_[#pairs_ + 1] = { k:get():ToString(), v:get():ToString() } end
+  if type(marked) ~= "table" then
+    error("the game made no paste stone", 0)
+  end
+  for k, v in pairs(marked) do
+    pairs_[#pairs_ + 1] = { k:get():ToString(), v:get():ToString() }
+  end
   local function mark(it)
     local details = it[DETAILS]
     details:Empty()
-    for _, p in ipairs(pairs_) do details:Add(p[1], p[2]) end
+    for _, p in ipairs(pairs_) do
+      details:Add(p[1], p[2])
+    end
     it[MODIFIERS]:Empty()
     it[PRICE] = 0
-    if not find(IDENTITY):IsImitationGem(details) then error("the stone is not marked as paste", 0) end
+    if not find(IDENTITY):IsImitationGem(details) then
+      error("the stone is not marked as paste", 0)
+    end
   end
 
   note("lending it to the inventory")
@@ -278,7 +426,9 @@ local function make(bench, pawn, model, mineral, grams, cutName)
   rememberLent(id)
   store():PutItemExact(item, false, false, {}) -- not marked yet: the game does not take paste stones in
   local copy = inBag(id)
-  if not copy then error("the inventory did not take it", 0) end
+  if not copy then
+    error("the inventory did not take it", 0)
+  end
   mark(copy)
   mark(item)
   return item, id, draft
@@ -287,12 +437,23 @@ end
 -- What the bench's own row would hand over with a gem.
 local function pickUp(bench, item)
   local list = bench.ListView_Gems_0
-  if not alive(list) then error("the bench's gem list is gone", 0) end
+  if not alive(list) then
+    error("the bench's gem list is gone", 0)
+  end
   local entry, rows, row = list:GetItemAt(0), list.EntryWidgetPool.ActiveWidgets, nil
-  for i = 1, #rows do if alive(rows[i]) and game.className(rows[i]) == "WBP_JewelryCompitem_C" then row = rows[i] break end end
-  if not row then error("the bench's gem list has no rows", 0) end
+  for i = 1, #rows do
+    if alive(rows[i]) and game.className(rows[i]) == "WBP_JewelryCompitem_C" then
+      row = rows[i]
+      break
+    end
+  end
+  if not row then
+    error("the bench's gem list has no rows", 0)
+  end
   local comp = alive(entry) and entry.Comp or nil
-  if not alive(comp) then comp = row.DA_Comp end
+  if not alive(comp) then
+    comp = row.DA_Comp
+  end
   bench:OnCompItemClick_Event(comp, -1, row["DA Variant"], item)
 end
 
@@ -308,21 +469,32 @@ local function signs(bench, pawn)
 end
 local function placed(bench, id)
   local docked = bench.DockedGemGuids
-  for i = 1, #docked do if game.guidText(docked[i]) == id then return true end end
+  for i = 1, #docked do
+    if game.guidText(docked[i]) == id then
+      return true
+    end
+  end
   return false
 end
 local models, minerals -- see stock
 function act.pick()
   local bench, pawn = findBench()
-  if not bench or not models then return end
+  if not bench or not models then
+    return
+  end
   H.repeatAt = nil
   local model, mineral, grams = models[set.cut], chosenMineral(), SIZES[set.size]
   if model and not itemOf(bench, model.id) then -- that gem is not in the list any more: look for another
     models, minerals = stock(bench)
     model, mineral = models[set.cut], chosenMineral()
-    if S then S.reopen = true end -- the panel shows what there was before
+    if S then
+      S.reopen = true
+    end -- the panel shows what there was before
   end
-  if not model then H.note = "You need one gem of this cut to copy its shape from."; return end
+  if not model then
+    H.note = "You need one gem of this cut to copy its shape from."
+    return
+  end
   local before = H.held and pending or nil -- a stone of ours is still in hand: the new one takes its place
   local ok, id = pcall(function()
     local item, new, draft = make(bench, pawn, model, mineral, grams, CUTS[set.cut][1]) -- draft holds the item: it must live until here
@@ -334,7 +506,11 @@ function act.pick()
     log("NOT MADE, at '" .. step .. "': " .. tostring(id))
     if pending ~= before then
       local p = pending
-      if settle(p) == false then try("taking out the shape of an unused stone", function() findShapes():RemoveMeshData(p.guid) end) end
+      if settle(p) == false then
+        try("taking out the shape of an unused stone", function()
+          findShapes():RemoveMeshData(p.guid)
+        end)
+      end
     end
     pending = before
     H.note = "That did not work, and nothing was changed. Details are in the log."
@@ -342,7 +518,9 @@ function act.pick()
   end
   -- The bench only shows a piece on the jewellery when the mouse comes upon something new, and after placing one it still is where it
   -- was. Without a last thing to compare with, whatever is under the mouse is new.
-  try("looking again", function() pawn.TraceTarget = nil end)
+  try("looking again", function()
+    pawn.TraceTarget = nil
+  end)
   step = ""
   log(string.format("in hand: %s, %s, %s g", mineral.row, CUTS[set.cut][1], SIZES[set.size]))
   settle(before)
@@ -350,23 +528,53 @@ function act.pick()
   H.note = "In hand. Click on the piece to place it."
 end
 local function changed()
-  if S then S.dirty = true end
+  if S then
+    S.dirty = true
+  end
   H.note = nil
   saveSettings()
-  if H.held then act.pick() end
+  if H.held then
+    act.pick()
+  end
 end
-function act.size(b) set.size = b.n; changed() end
-function act.cut(b) if models[b.n] then set.cut = b.n; changed() else H.note = "You need one gem of this cut to copy its shape from." end end
-function act.mineral(b) set.mineral = b.m.row; changed() end
-function act.again() set.again = not set.again; S.dirty = true; if not set.again then H.repeatAt = nil end saveSettings() end
-function act.open(on) set.open = on; S.reopen = true; saveSettings() end
+function act.size(b)
+  set.size = b.n
+  changed()
+end
+function act.cut(b)
+  if models[b.n] then
+    set.cut = b.n
+    changed()
+  else
+    H.note = "You need one gem of this cut to copy its shape from."
+  end
+end
+function act.mineral(b)
+  set.mineral = b.m.row
+  changed()
+end
+function act.again()
+  set.again = not set.again
+  S.dirty = true
+  if not set.again then
+    H.repeatAt = nil
+  end
+  saveSettings()
+end
+function act.open(on)
+  set.open = on
+  S.reopen = true
+  saveSettings()
+end
 
 -- what became of the stone in hand
 local function watch(bench, pawn, now)
   if not H.held then
     if H.repeatAt and now >= H.repeatAt then
       if signs(bench, pawn) then -- the game has not let go of the last one yet, or the player has taken a gem in the meantime
-        if now - H.repeatAt >= REPEAT_PATIENCE then H.repeatAt = nil end
+        if now - H.repeatAt >= REPEAT_PATIENCE then
+          H.repeatAt = nil
+        end
         return
       end
       act.pick()
@@ -378,14 +586,29 @@ local function watch(bench, pawn, now)
     H.held, H.count = nil, H.count + 1
     log("placed, " .. H.count .. " so far")
     H.note = H.count .. (H.count == 1 and " stone placed." or " stones placed.")
-    if set.again then H.repeatAt = now + REPEAT_DELAY end
+    if set.again then
+      H.repeatAt = now + REPEAT_DELAY
+    end
   end
-  if placed(bench, H.held) then done() return end
-  if signs(bench, pawn) then H.seen = now return end
-  if now - H.heldAt < PICKUP_TIME then return end
+  if placed(bench, H.held) then
+    done()
+    return
+  end
+  if signs(bench, pawn) then
+    H.seen = now
+    return
+  end
+  if now - H.heldAt < PICKUP_TIME then
+    return
+  end
   -- gone from the hand: the bench took it, or it was put down
-  if not inBag(H.held) then done() return end
-  if H.seen and now - H.seen < HAND_PATIENCE then return end -- the hand can look empty for a moment
+  if not inBag(H.held) then
+    done()
+    return
+  end
+  if H.seen and now - H.seen < HAND_PATIENCE then
+    return
+  end -- the hand can look empty for a moment
   log("put down" .. (H.seen and "" or " (it was never seen in hand)"))
   H.held, H.note = nil, "Put down."
   settle(pending)
@@ -400,7 +623,11 @@ local function drop()
 end
 
 function chosenMineral()
-  for _, m in ipairs(minerals) do if m.row == set.mineral then return m end end
+  for _, m in ipairs(minerals) do
+    if m.row == set.mineral then
+      return m
+    end
+  end
   return minerals[1]
 end
 
@@ -408,11 +635,23 @@ local function draw()
   local m = chosenMineral()
   if S.drawn ~= m.row then
     S.drawn = m.row
-    for _, b in ipairs(S.cuts) do for _, t in ipairs(b.tints) do t:SetColorAndOpacity(rgba(m.color[1], m.color[2], m.color[3])) end end
+    for _, b in ipairs(S.cuts) do
+      for _, t in ipairs(b.tints) do
+        t:SetColorAndOpacity(rgba(m.color[1], m.color[2], m.color[3]))
+      end
+    end
   end
-  for _, b in ipairs(S.swatches) do show(b.line, b.m == m) end
-  for _, b in ipairs(S.cuts) do show(b.line, b.n == set.cut); show(b.shade, not models[b.n]) end
-  for _, b in ipairs(S.sizes) do tint(b.text, b.n == set.size and GOLD or WHITE); show(b.line, b.n == set.size) end
+  for _, b in ipairs(S.swatches) do
+    show(b.line, b.m == m)
+  end
+  for _, b in ipairs(S.cuts) do
+    show(b.line, b.n == set.cut)
+    show(b.shade, not models[b.n])
+  end
+  for _, b in ipairs(S.sizes) do
+    tint(b.text, b.n == set.size and GOLD or WHITE)
+    show(b.line, b.n == set.size)
+  end
   tint(S.again.text, set.again and GOLD or WHITE)
   say(S.again.text, set.again and "Keep placing: on" or "Keep placing: off")
   S.dirty = false
@@ -437,14 +676,27 @@ local function cutTile(page, n, x, y, w, h, named)
   local b = ui.rawButton(page, ui.TILE, ui.TILE_EDGE, ui.GLOW)
   local c = ui.frame(b)
   local cy = named and 35 or h / 2
-  local tints = { (ui.gemImage(c, CUTS[n][2], { 1, 1, 1 }, w / 2, cy, named and 50 or 42)), (ui.gemImage(c, CUTS[n][2] .. "-side", { 1, 1, 1 }, w - (named and 13 or 10), named and 11 or 9, named and 22 or 17)) }
+  local tints = {
+    (ui.gemImage(c, CUTS[n][2], { 1, 1, 1 }, w / 2, cy, named and 50 or 42)),
+    (ui.gemImage(
+      c,
+      CUTS[n][2] .. "-side",
+      { 1, 1, 1 },
+      w - (named and 13 or 10),
+      named and 11 or 9,
+      named and 22 or 17
+    )),
+  }
   if named then
     local t = text(c, 8, WHITE, CUTS[n][1])
-    t:SetJustification(ui.CENTER); t:SetAutoWrapText(true)
+    t:SetJustification(ui.CENTER)
+    t:SetAutoWrapText(true)
     at(c, t, 2, 66, w - 4, 32)
   end
-  local shade = box(c, UNAVAILABLE, nil, 0, 0); at(c, shade, 0, 0, w, h)
-  local line = box(c, ui.CHOSEN, GOLD, 1, 0); at(c, line, 0, 0, w, h)
+  local shade = box(c, UNAVAILABLE, nil, 0, 0)
+  at(c, shade, 0, 0, w, h)
+  local line = box(c, ui.CHOSEN, GOLD, 1, 0)
+  at(c, line, 0, 0, w, h)
   at(page, b, x, y, w, h)
   S.cuts[n] = ui.register({ w = b, n = n, run = act.cut, tints = tints, shade = shade, line = line })
 end
@@ -452,7 +704,8 @@ local function sizeButton(page, n, x, y, w, h)
   local g = SIZES[n]
   local b = ui.wordButton(page, x, y, w, h, (g < 1 and "0.5" or string.format("%d", g)) .. " g", act.size, 10)
   b.n = n
-  b.line = box(page, ui.CHOSEN, GOLD, 1, 0); at(page, b.line, x, y, w, h)
+  b.line = box(page, ui.CHOSEN, GOLD, 1, 0)
+  at(page, b.line, x, y, w, h)
   S.sizes[n] = b
 end
 
@@ -464,15 +717,22 @@ local function buildDocked(page, w)
   at(page, text(page, 11, WHITE, "Colour"), x, y, 90, 22)
   local step = narrow and 28 or 32
   y = swatchRows(page, x + 2, y + 28, w - 4, step, step - 7, 20) + 12
-  at(page, box(page, ui.RULE), x, y, w - 4, 1); y = y + 6
+  at(page, box(page, ui.RULE), x, y, w - 4, 1)
+  y = y + 6
   at(page, text(page, 11, WHITE, "Cut"), x, y, 90, 22)
   local side = math.min(150, w - cutsW - 12)
-  at(page, text(page, 11, WHITE, "Size"), x + cutsW + 6, y, 90, 22); y = y + 28
-  for n = 1, #CUTS do cutTile(page, n, x + (n - 1) * (ui.TILE_W + ui.GAP), y, ui.TILE_W, ui.TILE_H, true) end
-  for n = 1, #SIZES do sizeButton(page, n, x + cutsW + 6, y + (n - 1) * 35, side, 30) end
+  at(page, text(page, 11, WHITE, "Size"), x + cutsW + 6, y, 90, 22)
+  y = y + 28
+  for n = 1, #CUTS do
+    cutTile(page, n, x + (n - 1) * (ui.TILE_W + ui.GAP), y, ui.TILE_W, ui.TILE_H, true)
+  end
+  for n = 1, #SIZES do
+    sizeButton(page, n, x + cutsW + 6, y + (n - 1) * 35, side, 30)
+  end
   y = y + ui.TILE_H + 16
-  at(page, box(page, ui.RULE), x, y, w - 4, 1); y = y + 14
-  local half = math.min(330, w * .62)
+  at(page, box(page, ui.RULE), x, y, w - 4, 1)
+  y = y + 14
+  local half = math.min(330, w * 0.62)
   ui.wordButton(page, x, y, half, 36, "Pick up a stone", act.pick, 12)
   S.again = ui.wordButton(page, x + half + 8, y, math.min(190, w - half - 14), 36, "", act.again, narrow and 8 or 10)
   y = y + 46
@@ -482,12 +742,20 @@ local function buildDocked(page, w)
 end
 -- a window of its own
 local function buildOwn(page, w, h)
-  plain(page, "ui-line", 0, 0, w, 2, ui.BRONZE); plain(page, "ui-line", 0, h - 2, w, 2, ui.BRONZE); plain(page, "ui-diamond", w / 2 - 9, -10, 18, 18, ui.BRONZE)
+  plain(page, "ui-line", 0, 0, w, 2, ui.BRONZE)
+  plain(page, "ui-line", 0, h - 2, w, 2, ui.BRONZE)
+  plain(page, "ui-diamond", w / 2 - 9, -10, 18, 18, ui.BRONZE)
   at(page, text(page, 12, GOLD, "Paste stones"), 12, 8, 200, 24)
-  ui.wordButton(page, w - 72, 9, 60, 21, "Close", function() act.open(false) end, 8)
+  ui.wordButton(page, w - 72, 9, 60, 21, "Close", function()
+    act.open(false)
+  end, 8)
   swatchRows(page, 12, 38, w - 24, 25, 20, 17)
-  for n = 1, #CUTS do cutTile(page, n, 11 + (n - 1) * 68, 112, 62, 62, false) end
-  for n = 1, #SIZES do sizeButton(page, n, 220 + (n - 1) * 57, 112, 52, 27) end
+  for n = 1, #CUTS do
+    cutTile(page, n, 11 + (n - 1) * 68, 112, 62, 62, false)
+  end
+  for n = 1, #SIZES do
+    sizeButton(page, n, 220 + (n - 1) * 57, 112, 52, 27)
+  end
   S.again = ui.wordButton(page, 220, 146, 166, 28, "", act.again, 9)
   ui.wordButton(page, 11, 182, w - 22, 27, "Pick up a stone", act.pick, 10)
   S.info = text(page, 9, ui.MUTED, "")
@@ -496,49 +764,93 @@ local function buildOwn(page, w, h)
 end
 
 local function close()
-  if not S then return end
+  if not S then
+    return
+  end
   local s = S
   S = nil
-  if alive(s.host) and s.host:IsInViewport() then s.host:RemoveFromParent() end
+  if alive(s.host) and s.host:IsInViewport() then
+    s.host:RemoveFromParent()
+  end
 end
 
 -- where: the place that GemGrid gives, or nothing for a window of its own
 local function open(bench, where)
-  S = { pc = pc_, where = where, open = where ~= nil or set.open, buttons = {}, pictures = {}, seen = {}, said = {}, tints = {}, look = 0, dirty = true, swatches = {}, cuts = {}, sizes = {} }
+  S = {
+    pc = pc_,
+    where = where,
+    open = where ~= nil or set.open,
+    buttons = {},
+    pictures = {},
+    seen = {},
+    said = {},
+    tints = {},
+    look = 0,
+    dirty = true,
+    swatches = {},
+    cuts = {},
+    sizes = {},
+  }
   local s = S
-  if s.open and not H.held then sweep() end
-  if s.open then models, minerals = stock(bench) end
+  if s.open and not H.held then
+    sweep()
+  end
+  if s.open then
+    models, minerals = stock(bench)
+  end
   ui.openLayer(0)
   s.k = where and where.k or ui.pageScale(pc_)
   if not s.open then
-    ui.wordButton(s.canvas, X * s.k, Y * s.k, 120, 30, "Paste stones", function() act.open(true) end, 11)
+    ui.wordButton(s.canvas, X * s.k, Y * s.k, 120, 30, "Paste stones", function()
+      act.open(true)
+    end, 11)
     return
   end
   local x, y, w, h = X, Y, WIDTH, HEIGHT
-  if where then x, y, w, h = where.x, where.y, where.w, where.h end
+  if where then
+    x, y, w, h = where.x, where.y, where.w, where.h
+  end
   local back = ui.rawButton(s.canvas, where and CLEAR or ui.DARK, nil) -- a button, so that clicks on it never reach what is behind
   local panel = ui.construct("SizeBox", s.canvas)
-  panel:SetWidthOverride(w); panel:SetHeightOverride(h)
+  panel:SetWidthOverride(w)
+  panel:SetHeightOverride(h)
   ui.fillWith(panel, back)
   local page = ui.wheelPage(back)
   s.back, s.panel, s.alpha = back, panel, 1
   ui.place(s.canvas, panel, x, y, s.k)
-  if where then buildDocked(page, w) else buildOwn(page, w, h) end
+  if where then
+    buildDocked(page, w)
+  else
+    buildOwn(page, w, h)
+  end
 end
 
 local function describe()
   local over
-  if S.back:IsHovered() then for _, b in ipairs(S.swatches) do if b.w:IsHovered() then over = b.m break end end end
+  if S.back:IsHovered() then
+    for _, b in ipairs(S.swatches) do
+      if b.w:IsHovered() then
+        over = b.m
+        break
+      end
+    end
+  end
   local m = over or chosenMineral()
   local what = string.format("%s  ·  %s  ·  %s g  ·  free", m.name, CUTS[set.cut][1], SIZES[set.size])
   say(S.info, over and m.name or S.where and what .. (H.note and "\n" .. H.note or "") or H.note or what)
 end
 -- what GemGrid says about the room it has for this: nil without it, false if its tab is not the open one
 local function dock()
-  if not game.present("GemGrid") then return end
+  if not game.present("GemGrid") then
+    return
+  end
   local v = { tostring(game.ask("GemGrid.dock") or ""):match("^(%S+) (%S+) (%S+) (%S+) (%S+) (%S+) (%S+)$") }
-  if #v < 7 then return false end
-  for i = 1, 7 do v[i] = tonumber(v[i]) end
+  if #v < 7 then
+    return false
+  end
+  for i = 1, 7 do
+    v[i] = tonumber(v[i])
+  end
   return { x = v[1], y = v[2], w = v[3], h = v[4], k = v[5], alpha = v[6], born = v[7] }
 end
 
@@ -547,56 +859,117 @@ end
 local gone = 0
 local function tick()
   local now = os.clock()
-  if S and not (alive(S.host) and S.host:IsInViewport()) then S = nil end -- gone with its page: nothing of it may be touched any more
+  if S and not (alive(S.host) and S.host:IsInViewport()) then
+    S = nil
+  end -- gone with its page: nothing of it may be touched any more
   if not alive(pc_) then
     pc_ = nil
-    if now < nextPc then return end
+    if now < nextPc then
+      return
+    end
     nextPc = now + EVERY.player
     local pc = FindFirstOf("BP_GCMCPlayerController_C")
-    if not alive(pc) then return end
+    if not alive(pc) then
+      return
+    end
     pc_, nextPc = pc, 0
   end
   if S then
     for _, b in ipairs(ui.clicks()) do
       b.run(b)
-      if S.reopen then break end
+      if S.reopen then
+        break
+      end
     end
-    if S.reopen then close(); nextPc = 0 end
+    if S.reopen then
+      close()
+      nextPc = 0
+    end
   end
   local where = dock()
-  if S and S.where and where and where ~= true and S.alpha ~= where.alpha then S.alpha = where.alpha; S.panel:SetRenderOpacity(where.alpha) end
-  if now < nextPc then return end
+  if S and S.where and where and where ~= true and S.alpha ~= where.alpha then
+    S.alpha = where.alpha
+    S.panel:SetRenderOpacity(where.alpha)
+  end
+  if now < nextPc then
+    return
+  end
   nextPc = now + EVERY.bench
   local bench, pawn = findBench()
   if not bench then
-    if H.held or pending or models then drop() end
-    close(); game.tell("MeleeStones.alive", 0); game.tell("MeleeStones.busy", false); broken = nil
+    if H.held or pending or models then
+      drop()
+    end
+    close()
+    game.tell("MeleeStones.alive", 0)
+    game.tell("MeleeStones.busy", false)
+    broken = nil
     return
   end
-  if broken then return end
+  if broken then
+    return
+  end
   local list = bench.ListView_Gems_0
   local here = alive(list) and #bench.SortedItemArray > 0 and game.onScreen(list, gridIsThere)
-  if here then game.tell("MeleeStones.alive", now) end
-  if H.held or H.repeatAt then watch(bench, pawn, now) end
+  if here then
+    game.tell("MeleeStones.alive", now)
+  end
+  if H.held or H.repeatAt then
+    watch(bench, pawn, now)
+  end
   game.tell("MeleeStones.busy", (H.held or H.repeatAt) and true or false)
   -- GemGrid's panel takes a moment to come: no window of its own in the meantime
-  if not here then gone = now; close() return end
-  if where == nil and now - gone < GRID_PATIENCE then return end
-  if where == false then close() return end
-  if S and ((S.where ~= nil) ~= (where ~= nil) or where and (S.where.w ~= where.w or S.where.x ~= where.x or S.where.y ~= where.y or S.where.k ~= where.k or S.where.born ~= where.born)) then close() end
-  if not S then open(bench, where) end
-  if not S.open then game.tell("MeleeStones.hover", false) return end
+  if not here then
+    gone = now
+    close()
+    return
+  end
+  if where == nil and now - gone < GRID_PATIENCE then
+    return
+  end
+  if where == false then
+    close()
+    return
+  end
+  if
+    S
+    and (
+      (S.where ~= nil) ~= (where ~= nil)
+      or where
+        and (S.where.w ~= where.w or S.where.x ~= where.x or S.where.y ~= where.y or S.where.k ~= where.k or S.where.born ~= where.born)
+    )
+  then
+    close()
+  end
+  if not S then
+    open(bench, where)
+  end
+  if not S.open then
+    game.tell("MeleeStones.hover", false)
+    return
+  end
   game.tell("MeleeStones.hover", S.back:IsHovered())
-  if S.dirty then draw() end
+  if S.dirty then
+    draw()
+  end
   describe()
 end
 
 loadSettings()
 loadLent()
-RegisterLoadMapPreHook(function() S, pc_, broken, pending, store_, models, minerals, H = nil, nil, nil, nil, nil, nil, nil, { count = 0 } end) -- everything from the old level is gone
+RegisterLoadMapPreHook(function()
+  S, pc_, broken, pending, store_, models, minerals, H = nil, nil, nil, nil, nil, nil, nil, { count = 0 }
+end) -- everything from the old level is gone
 local mine = game.onlyCopy()
 LoopInGameThreadWithDelay(1, function()
-  if not mine() then if S or pending then pcall(drop); pcall(close); S = nil end return end
+  if not mine() then
+    if S or pending then
+      pcall(drop)
+      pcall(close)
+      S = nil
+    end
+    return
+  end
   local ok, err = pcall(tick)
   if not ok then
     log("ERROR at '" .. step .. "': " .. tostring(err))
@@ -604,7 +977,8 @@ LoopInGameThreadWithDelay(1, function()
     pcall(close)
     pcall(drop)
     S = nil
-    game.tell("MeleeStones.alive", 0); game.tell("MeleeStones.busy", false)
+    game.tell("MeleeStones.alive", 0)
+    game.tell("MeleeStones.busy", false)
   end
 end)
 log("ready, version " .. VERSION)
