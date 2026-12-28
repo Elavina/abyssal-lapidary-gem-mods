@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
 APP = "3797790"  # Abyssal Lapidary
-SHARED = ("game.lua", "panel.lua")  # go from shared/ into every mod
+SHARED = ("game.lua", "panel.lua", "panel_look.lua")  # go from shared/ into every mod
 # What the mods and the player leave in a mod's folder. None of it belongs into a release.
 LEFT_BY_USE = ("settings.txt", "lent.txt", "enabled.txt", "icons/cut-*")
 

@@ -1,6 +1,6 @@
 # Clean-up plan
 
-From a full review of the code on 28 December 2026. The bugs it found are fixed in GemGrid 1.0.3 and MeleeStones 1.0.2. What is left is mostly structure: the code grew over many quick versions, and it shows. Each step below can be released on its own.
+From a full review of the code on 28 December 2026. The bugs it found are fixed in GemGrid 1.0.3 and MeleeStones 1.0.2. What is left is below, and each point can be released on its own.
 
 Limits that any change has to respect:
 - Each mod is installed without the other. `tools/build.py` puts the files of `shared/` into both.
@@ -8,10 +8,9 @@ Limits that any change has to respect:
 - Lua allows 200 local names at the top of a file. GemGrid is at about 160.
 
 ## 2. Share the common parts: what is left
-`shared/game.lua` and `shared/panel.lua` hold what both mods have in common. Left as it was:
-- The long functions (`layout`, `make`, `buildPanel`, `tick`): each does its steps one after the other, and splitting them would risk more than it gives. Long lines stay too.
+The files in `shared/` hold what both mods have in common. Left as it was:
 - `point()` asks every tile whether the mouse is on it. Measured in the game with 129 gems: 0.3 ms, 23 times a second. Only worth a change if somebody with thousands of gems notices it.
-- What becomes of the thing in hand: only the signs of it are shared (`heldSigns`). `hold` in GemGrid decides how wide the panel is, `watch` in MeleeStones whether a stone was placed; one function for both would not be simpler.
+- What becomes of the thing in hand: only the signs of it are shared (`heldSigns`). `hold` in GemGrid decides how wide the panel is, `watch` in MeleeStones (`hand.lua`) whether a stone was placed; one function for both would not be simpler.
 - White is the last colour in GemGrid and the first in MeleeStones: for the owner to decide.
 - MeleeStones' `stock` still goes by the English name of a gem when its shape does not say which cut it is.
 - Loading and saving `settings.txt` is nearly the same in both, but which values are allowed is each mod's own.
