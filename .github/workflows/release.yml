@@ -1,0 +1,133 @@
+name: Release
+
+# Publishes every mod whose version has no tag yet. See "Releasing" in CONTRIBUTING.md.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  pending:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      tags: ${{ steps.find.outputs.tags }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Find versions without a tag
+        id: find
+        run: |
+          released=$(git ls-remote --tags origin | cut -f2)
+          pending=()
+          for mod in $(jq -r 'keys[]' workshop/items.json); do
+            version=$(jq -er .version "mods/$mod/mod.json")
+            grep -qxF "refs/tags/$mod-$version" <<< "$released" || pending+=("$mod-$version")
+          done
+          jq -nr '"tags=\($ARGS.positional)"' --args "${pending[@]}" | tee -a "$GITHUB_OUTPUT"
+
+  # Runs code from PyPI, so it is kept apart from the job that has the secrets.
+  test:
+    needs: pending
+    if: needs.pending.outputs.tags != '[]'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install lupa
+          "$RUNNER_TEMP/venv/bin/python" tests/run_tests.py
+
+  publish:
+    needs: [pending, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: steam
+    permissions:
+      contents: write # for the tag and the release
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        tag: ${{ fromJSON(needs.pending.outputs.tags) }}
+    env:
+      TAG: ${{ matrix.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Re-running an old run would otherwise put an old version on Steam.
+      - name: Check that this is the newest commit
+        run: |
+          newest=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$newest" != "$GITHUB_SHA" ]; then
+            echo "::error::main has moved on. The run of its newest commit publishes $TAG."
+            exit 1
+          fi
+
+      - run: python3 tools/build.py
+
+      # It updates itself when it first starts.
+      - name: Get SteamCMD from Valve
+        run: |
+          mkdir "$RUNNER_TEMP/steam"
+          curl -fsSL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar -xz -C "$RUNNER_TEMP/steam"
+          HOME="$RUNNER_TEMP/steam" timeout -k 10 5m "$RUNNER_TEMP/steam/steamcmd.sh" +quit < /dev/null
+
+      - name: Upload to the Workshop
+        env:
+          STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
+          STEAM_CONFIG_VDF: ${{ secrets.STEAM_CONFIG_VDF }}
+        run: |
+          export HOME="$RUNNER_TEMP/steam"
+          mod=${TAG%-*}
+          renew="renew the secret STEAM_CONFIG_VDF as described under Releasing in CONTRIBUTING.md, then re-run this job."
+          if [ -z "$STEAM_USERNAME" ] || [ -z "$STEAM_CONFIG_VDF" ]; then
+            echo "::error::STEAM_USERNAME or STEAM_CONFIG_VDF is not set: $renew"
+            exit 1
+          fi
+          umask 077
+          mkdir -p "$HOME/Steam/config"
+          base64 -d <<< "$STEAM_CONFIG_VDF" > "$HOME/Steam/config/config.vdf"
+          unset STEAM_CONFIG_VDF
+
+          # SteamCMD's exit code does not tell whether the upload worked, only its output does.
+          timeout -k 10 10m "$HOME/steamcmd.sh" +@NoPromptForPassword 1 +login "$STEAM_USERNAME" \
+            +workshop_build_item "$PWD/dist/workshop/$mod/$mod.vdf" +quit < /dev/null 2>&1 | tee "$HOME/output.txt" || true
+          echo # it does not end its last line, and ::error:: has to start one
+          output=$(sed 's/\x1b\[[0-9;]*m//g' "$HOME/output.txt")
+          if grep -qF 'Committing update...Success.' <<< "$output"; then
+            exit 0
+          elif grep -qF 'Preparing update...' <<< "$output"; then
+            echo "::error::Steam accepted the login but not the upload of $TAG. The reason is in the output above."
+          else
+            echo "::error::SteamCMD could not log in. Unless the output above shows a network problem: $renew"
+          fi
+          exit 1
+
+      - name: Remove the Steam login
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/steam"
+
+      - name: Tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" "dist/$TAG.zip" --target "$GITHUB_SHA" \
+            --title "${TAG%-*} ${TAG##*-}" --notes-file "dist/workshop/${TAG%-*}/note.md"

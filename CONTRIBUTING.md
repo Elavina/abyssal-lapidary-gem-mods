@@ -8,6 +8,7 @@
 | `tests/` | A stand-in for the game, and tests that run the mods in it |
 | `workshop/` | Text and picture of each Workshop page |
 | `tools/build.py` | Packs the mods for release |
+| `.github/workflows/release.yml` | Publishes a mod when its version is raised |
 
 In each mod's `Scripts` folder:
 
@@ -29,6 +30,8 @@ python tests/run_tests.py
 
 `tests/test_*.lua` holds small tests, each starting with `---- test: what it shows` and each run in a game of its own. `helpers.lua` has what they share. Any line in the log that is not usual fails a test, unless it says `expect_log("...")`, because the mods catch most errors and only write them down.
 
+CI runs on Linux, but the players are on Windows. When a mod handles files, open pictures in binary mode (`"wb"`), close a file before deleting it, and expect folders such as `D:\游戏`.
+
 The tests do not need the game, but they only know what the stand-in knows. Please also try your change in the game: copy the mod's folder into `GCMC/Binaries/Win64/ue4ss/Mods`, restart, and look for `[GemGrid]` or `[MeleeStones]` in `ue4ss/UE4SS.log`.
 
 ## Rules that keep the game from crashing
@@ -49,5 +52,42 @@ See [docs/cleanup-plan.md](docs/cleanup-plan.md).
 ## Pull requests
 
 - One change per pull request, saying what you saw before and after, on which game version.
-- Add a line to `CHANGELOG.md`. Raise the version in both `mod.json` and `main.lua` if the mod itself changed.
+- If a mod itself changed, add a line to `CHANGELOG.md` under `## GemGrid Unreleased` or `## MeleeStones Unreleased` (add the heading at the top if it is not there). Do not raise the version: that publishes the mod, see [Releasing](#releasing).
 - Add or change a test where you can.
+
+## Releasing
+
+Merging a higher version into `main` publishes that mod. Make a small pull request of its own that:
+
+1. raises the version in `mod.json` and in `main.lua` (the first line and `VERSION`),
+2. renames the heading in `CHANGELOG.md`, for example from `## GemGrid Unreleased` to `## GemGrid 1.0.4`. The text under it becomes the change note.
+
+On every push to `main`, [release.yml](.github/workflows/release.yml) looks for mods whose version has no tag such as `GemGrid-1.0.4`. It tests and packs them, uploads them to the Workshop, and then makes the tag and a GitHub release with the zip. The Workshop page gets its title, text and picture from `workshop/` at the same time.
+
+If a run fails, choose "Re-run failed jobs" once the cause is fixed. If something else has been merged since, use the newest run of the workflow instead. Should an upload succeed and only the GitHub release fail, a new run uploads the same version once more, which does no harm.
+
+### The Steam login (owner only)
+
+SteamCMD logs in with a saved session and not with a password. The session has to come from the account that owns the Workshop items. Anyone who has it can use that account, so it goes straight into GitHub, never into a chat or into this folder.
+
+Make it in WSL, as the workflow runs on Linux. `gh.exe` is the `gh` that is installed in Windows; on a real Linux, write `gh`. First log in, with your account name for `ACCOUNT`:
+
+```
+sudo apt-get install lib32gcc-s1 curl
+STEAM=$(mktemp -d)
+curl -fsSL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar -xz -C "$STEAM"
+
+HOME=$STEAM "$STEAM/steamcmd.sh" +login ACCOUNT +quit    # asks for the password and Steam Guard
+HOME=$STEAM "$STEAM/steamcmd.sh" +login ACCOUNT +quit    # must say "Logging in using cached credentials" and ask nothing
+```
+
+Only when the second login worked, store the session, in the same terminal. The folder is deleted once GitHub has it:
+
+```
+REPO=Elavina/abyssal-lapidary-gem-mods
+gh.exe secret set STEAM_USERNAME --env steam -R $REPO --body ACCOUNT &&
+base64 -w0 "$STEAM/Steam/config/config.vdf" | gh.exe secret set STEAM_CONFIG_VDF --env steam -R $REPO &&
+rm -rf "$STEAM"
+```
+
+When a run says that SteamCMD could not log in, do the same again and re-run it. Steam does not say how long a session lasts; reports say about 200 days. Changing the password ends it, and so does "Deauthorize all devices" in Steam's settings, which is also what to do if the secret may have leaked.
