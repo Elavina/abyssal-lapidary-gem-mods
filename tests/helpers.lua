@@ -48,8 +48,8 @@ function name(t)
   return table.concat(r, "/")
 end
 
--- Things the mods are expected to log. Anything else fails the test, unless it said so with expect_log(): the mods catch most
--- errors and only write them to the log.
+-- Things the mods are expected to log. Anything else fails the test, unless it said so with expect_log(): the mods
+-- catch most errors and only write them to the log.
 local USUAL = {
   "ready, version",
   "screen %d",
@@ -114,8 +114,8 @@ function on(w)
     parent = parent.parent
   end
 end
--- Turns the mouse wheel up on something: does the bench zoom? The wheel goes to the widget under the mouse, then to each one around it.
--- A ScrollBox at its top passes it on, unless it is set to Always (1).
+-- Turns the mouse wheel up on something: does the bench zoom? The wheel goes to the widget under the mouse, then to
+-- each one around it. A ScrollBox at its top passes it on, unless it is set to Always (1).
 function zooms(w)
   on(w)
   while w do
@@ -247,7 +247,8 @@ function icon(file, new)
   f:close()
   return data
 end
--- time also passes within a frame, so that a picture takes several of them; with a step of .003 only one piece of work fits into each
+-- time also passes within a frame, so that a picture takes several of them; with a step of .003 only one piece of work
+-- fits into each
 function slow_clock(step)
   local clock, more = os.clock, 0
   os.clock = function()
@@ -309,7 +310,9 @@ function with_a_piece()
   end
 end
 function place()
-  assert(SUB:TryTakeItemByGuid(HAND[ID], 3, true, {}, {}), "the bench could not take the stone from the inventory")
+  local item = SUB:TryTakeItemByGuid(HAND[ID], 3, true, {}, {})
+  assert(item, "the bench could not take the stone from the inventory")
+  assert(item[DETAILS].kv.JewelryImitation == "1" and item[PRICE] == 0)
   bench.DockedGemGuids[#bench.DockedGemGuids + 1] = HAND[ID]
   pawn.CurrentJewelryCompPhantom.dying = true
 end
@@ -322,4 +325,143 @@ function lent()
     end
   end
   return n
+end
+-- the small window of the paste stones
+function open_panel()
+  run(50)
+  press(label("Paste stones"))
+  run(20)
+  assert(label("Pick up a stone"))
+end
+function pick_up()
+  press(label("Pick up a stone"))
+  run(5)
+end
+local own = {}
+for i, gem in ipairs(GEMS) do
+  local d = gem[DETAILS].kv
+  own[i] = {
+    id = gem[ID].A,
+    price = gem[PRICE],
+    weight = d.NetWeight,
+    mineral = d.MineralRowName,
+    effect = d.ActivationEffectId,
+  }
+end
+function own_gems_are_untouched()
+  for i, before in ipairs(own) do
+    local gem = INV[i]
+    local d = gem[DETAILS].kv
+    assert(gem[ID].A == before.id and gem[PRICE] == before.price, "gem " .. i)
+    assert(d.NetWeight == before.weight and d.MineralRowName == before.mineral, "gem " .. i)
+    assert(d.ActivationEffectId == before.effect and not d.JewelryImitation, "gem " .. i)
+  end
+end
+
+---------------------------------------------------------------- both mods, with a ring in the middle of the bench
+
+-- Like with_a_piece(), but as the game does it: after a click only a picture shows what is in hand, and the piece
+-- itself comes when the mouse comes upon something new. UNDER is what the mouse is on.
+RING = ud({})
+function with_a_ring()
+  with_a_piece()
+  UNDER = nil
+  local waiting = false
+  local picture = bench.SizeBox_CompPhantom
+  bench.OnCompItemClick_Event = function(_, _, _, _, item)
+    HAND = item
+    pawn.CurrentJewelryCompPhantom = null
+    picture.vis = 0
+    waiting = true
+  end
+  local step = run
+  function run(n)
+    for _ = 1, n or 1 do
+      if UNDER ~= pawn.TraceTarget then
+        pawn.TraceTarget = UNDER
+        if UNDER and waiting then
+          pawn.CurrentJewelryCompPhantom = piece()
+          picture.vis = 1
+          waiting = false
+        end
+      end
+      step(1)
+    end
+  end
+  function put_down()
+    waiting = false
+    picture.vis = 1
+    pawn.CurrentJewelryCompPhantom = null
+  end
+end
+-- sets the stone in hand into the ring; the bench lists it from then on
+function place_in_ring()
+  local item = SUB:TryTakeItemByGuid(HAND[ID], 3, true, {}, {})
+  assert(item, "the bench could not take the stone from the inventory")
+  item.full = "Diamond Imitation · Round Brilliant Cut"
+  bench.DockedGemGuids[#bench.DockedGemGuids + 1] = HAND[ID]
+  GEMS[#GEMS + 1] = item
+  ENTRIES()
+  pawn.CurrentJewelryCompPhantom.dying = true
+end
+local function panel_of_height(height)
+  local panel
+  walk(root(), function(w)
+    if w.class == "SizeBox" and w.h == height then
+      panel = w
+    end
+  end, 0, 0, true)
+  return panel
+end
+-- GemGrid's panel at the bench, and the paste stones in its tab
+function grid()
+  return panel_of_height(590)
+end
+function paste()
+  return panel_of_height(534)
+end
+-- opens the tab, and places eight stones in a row. The panel must not pop up in between.
+function place_a_row()
+  for _ = 1, 90 do
+    run(1)
+    local button = label("Paste stones")
+    local is_own = button and button.slot.w == 120 and button.slot.h == 30
+    assert(not label("Close") and not is_own, "its own window must not flash up")
+  end
+  assert(label("Paste stones") and label("Faceted gems") and #tiles() == 106)
+  press(label("Paste stones"))
+  run(12)
+  assert(paste() and paste().w == 484, "docked")
+  assert(#tiles() == 3, "three cuts")
+  assert(paste().slot.x == 52 and paste().slot.y == 418)
+
+  press(label("Keep placing: on"))
+  run(4)
+  press(label("Keep placing: off"))
+  run(4)
+  assert(label("Keep placing: on"))
+  on(paste().kids[1])
+  press(label("Pick up a stone"))
+  run(10)
+  on(nil)
+  UNDER = RING
+  run(30)
+  assert(math.abs(grid().op - 0.25) < 0.01 and math.abs(paste().op - 0.25) < 0.03, "both see-through")
+  for stone = 1, 8 do
+    local last = HAND
+    place_in_ring()
+    for frame = 1, 40 do
+      run(1)
+      if frame == 25 then
+        local shown = pawn.CurrentJewelryCompPhantom
+        assert(shown ~= null and not shown.dying, "the next stone is not shown")
+      end
+      assert(grid().w == 514 and grid().op < 0.3, "the grid popped up at stone " .. stone)
+      assert(paste() and paste().op < 0.3, "the tab popped up at stone " .. stone)
+    end
+    assert(HAND ~= last, "next one")
+  end
+  put_down()
+  run(130)
+  assert(grid().op == 1 and #INV == 106, "put down")
 end

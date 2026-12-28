@@ -2,35 +2,6 @@
 -- mods: MeleeStones
 ---- shared
 with_a_piece()
-local own = {}
-for i, g in ipairs(GEMS) do
-  own[i] =
-    { weight = g[DETAILS].kv.NetWeight, price = g[PRICE], effect = g[DETAILS].kv.ActivationEffectId, id = g[ID].A }
-end
-function own_gems_are_untouched()
-  for i, o in ipairs(own) do
-    local g = INV[i]
-    local d = g[DETAILS].kv
-    assert(
-      g[ID].A == o.id
-        and d.NetWeight == o.weight
-        and g[PRICE] == o.price
-        and d.ActivationEffectId == o.effect
-        and not d.JewelryImitation,
-      "gem " .. i
-    )
-  end
-end
-function open_panel()
-  run(50)
-  press(label("Paste stones"))
-  run(20)
-  assert(label("Pick up a stone"))
-end
-function pick_up()
-  press(label("Pick up a stone"))
-  run(5)
-end
 
 ---- test: a hand that looks empty for a moment is not a stone put down
 open_panel()
