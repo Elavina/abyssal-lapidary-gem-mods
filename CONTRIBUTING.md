@@ -21,6 +21,8 @@ python tests/run_tests.py
 
 `tests/test_*.lua` holds small tests, each starting with `---- test: what it shows` and each run in a game of its own. `helpers.lua` has what they share. Any line in the log that is not usual fails a test, unless it says `expect_log("...")`, because the mods catch most errors and only write them down.
 
+CI runs on Linux, but the players are on Windows. When a mod handles files, open pictures in binary mode (`"wb"`), close a file before deleting it, and expect folders such as `D:\游戏`.
+
 The tests do not need the game, but they only know what the stand-in knows. Please also try your change in the game: copy the mod's folder into `GCMC/Binaries/Win64/ue4ss/Mods`, restart, and look for `[GemGrid]` or `[MeleeStones]` in `ue4ss/UE4SS.log`.
 
 ## Rules that keep the game from crashing
