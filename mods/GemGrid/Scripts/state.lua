@@ -8,7 +8,8 @@ return function(settings)
 
   local M = {}
 
-  -- Outlives the panel, but not the game. colour, cut: only gems of these are shown; choosing: the page with all cuts is open
+  -- Outlives the panel, but not the game. colour, cut: only gems of these are shown; choosing: the page with all cuts
+  -- is open
   local filter = { colour = nil, cut = nil, choosing = false }
   local panelCount = 0
 

@@ -1,5 +1,5 @@
--- The tabs in the first line of the panel. The second is only there while the mod MeleeStones is: its page lies over this panel, which
--- leaves room for it and says where.
+-- The tabs in the first line of the panel. The second is only there while the mod MeleeStones is: its page lies over
+-- this panel, which leaves room for it and says where.
 return function(game, ui, settings, controls)
   local show, tint, tell = ui.show, ui.tint, game.tell
   local TAB_W, STEP = 120, 124

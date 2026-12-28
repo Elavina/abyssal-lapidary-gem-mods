@@ -1,4 +1,5 @@
--- The two rows above the tiles: the colours, and the buttons for cut, grouping, order and size. What they show and what they do.
+-- The two rows above the tiles: the colours, and the buttons for cut, grouping, order and size. What they show and what
+-- they do.
 return function(ui, settings, gems)
   local at, plain, show, say, tint = ui.at, ui.plain, ui.show, ui.say, ui.tint
   local WHITE, GOLD = ui.WHITE, ui.GOLD

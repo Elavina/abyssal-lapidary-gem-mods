@@ -33,13 +33,23 @@ MeleeStones, each file using only those above it:
 | `layout.lua` | What lies where, in the tab and in the window |
 | `window.lua` | The open panel: opens, closes, updates, and does what its buttons say |
 
-GemGrid:
-
-<!-- TODO: the table of GemGrid's files comes with their restructuring -->
+GemGrid, also in the order in which they are loaded:
 
 | File | What it holds |
 |---|---|
-| `drawer.lua` | Draws the pictures of cuts |
+| `settings.lua` | What the player has chosen, kept in `settings.txt` |
+| `state.lua` | The state of the open panel: one table that `main.lua` holds and passes on |
+| `gems.lua` | What is known about each gem |
+| `shape.lua`, `png.lua`, `drawer.lua` | From the shape of a cut to the files of its picture |
+| `pictures.lua` | Which cuts have a picture, and drawing the missing ones |
+| `pages.lua` | Which page of the game is open, and what is changed on it |
+| `picking.lua` | Pointing at gems and clicking on them |
+| `controls.lua` | The colours and buttons above the tiles |
+| `tiles.lua`, `layout.lua` | Building the tiles, and which goes where |
+| `listing.lua` | The gems that the game lists on the open page |
+| `tabs.lua` | The tabs, and the room for the page of MeleeStones |
+| `window.lua` | Building, opening, closing, size and scrolling of the panel |
+| `hand.lua` | What the panel does while something is carried |
 
 Each mod is installed without the other, so `tools/build.py` gives both a copy of the shared files. A change in `shared/` changes both mods: try both. The two mods talk only through UE4SS shared variables (`GemGrid.*`, `MeleeStones.*`), so that each works without the other.
 
@@ -59,7 +69,7 @@ end
 ```
 
 - `main.lua` loads the files with `dofile` and hands each one those it needs. There is no `require` and there are no global names: WorkshopLoader, which some players use, runs all mods in one Lua state. A file with nothing but values, such as `panel_look.lua`, returns its table at once.
-- What changes while the mod runs belongs to one file. Others read it there (`hand.stone`, `window.panel`), and leave changes to the functions of that file. The exceptions are the settings and `hand.note`, which `window.lua` sets when a button is clicked.
+- What changes while the mod runs belongs to one file. In MeleeStones others read it there (`hand.stone`, `window.panel`), and leave changes to the functions of that file. The exceptions are the settings and `hand.note`, which `window.lua` sets when a button is clicked. In GemGrid nearly everything is about the open panel, so its state is one table, `panel`, which is passed to every function that needs it.
 - About 200 lines are a sign that a file does too much. It is a rule of thumb: 250 lines about one thing are fine.
 - [StyLua](https://github.com/JohnnyMorganz/StyLua) does the formatting, by the rules in `stylua.toml`: `stylua mods shared tests`. It leaves comments alone; keep them within 120 characters.
 
@@ -88,7 +98,7 @@ The tests do not need the game, but they only know what the stand-in knows. Plea
 
 Something the mods look for was probably renamed. Start with the errors in `UE4SS.log`. An object dump (Ctrl+J with the UE4SS keybinds mod on) lists every class, property and function the game has, to compare with the names in the code.
 
-New cuts need no work: GemGrid asks the game for its list of cuts and draws each one from the shape in the game's files (`FacetReferenceMesh`), into `icons/cut-*` on the player's PC. When no cut gets a picture any more and all gems are plain discs, look at `nextCut` and `shapeOf` in its `main.lua`.
+New cuts need no work: GemGrid asks the game for its list of cuts and draws each one from the shape in the game's files (`FacetReferenceMesh`), into `icons/cut-*` on the player's PC. When no cut gets a picture any more and all gems are plain discs, look at `nextCut` and `shapeOf` in its `pictures.lua`.
 
 ## What is still to be cleaned up
 

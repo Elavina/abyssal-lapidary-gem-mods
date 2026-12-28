@@ -1,5 +1,6 @@
 -- Draws a cut from its shape: from above and from the side, as PNG files that the engine can load.
--- Plain Lua, no game objects, no files. draw() is meant to run in a coroutine: it pauses often, so that the game does not stutter.
+-- Plain Lua, no game objects, no files. draw() is meant to run in a coroutine: it pauses often, so that the game does
+-- not stutter.
 return function(png, shape)
   local floor, max, min, sqrt, abs = math.floor, math.max, math.min, math.sqrt, math.abs
 

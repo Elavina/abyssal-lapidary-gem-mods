@@ -1,11 +1,13 @@
 -- GemGrid 1.0.6 by Elavina, for Abyssal Lapidary 1.0.8, UE4SS 4.0.0
--- Jewellery Bench, gem case, inventory and auction: shows the faceted gems as a grid of pictures in their true base colour, instead of the
--- text list.
+-- Jewellery Bench, gem case, inventory and auction: shows the faceted gems as a grid of pictures in their true base
+-- colour, instead of the text list.
 --   * The game's own list stays underneath and is one click away ("Game's list").
---   * Clicking a tile runs the same game function as clicking that gem's row, resting on it shows the game's own preview.
---   * While a gem is being carried the panel is only as wide as the game's own list, and see-through until the mouse is on it.
---   * It never writes to the save, adds no items, hooks nothing and uses no keys. In its own folder it writes settings.txt, and the
---     pictures of all cuts, which it draws from the shapes in the game's files.
+--   * Clicking a tile runs the same game function as clicking that gem's row, resting on it shows the game's own
+--     preview.
+--   * While a gem is being carried the panel is only as wide as the game's own list, and see-through until the mouse is
+--     on it.
+--   * It never writes to the save, adds no items, hooks nothing and uses no keys. In its own folder it writes
+--     settings.txt, and the pictures of all cuts, which it draws from the shapes in the game's files.
 --   * If the mod MeleeStones is there, its paste stones get a tab in this panel.
 --
 -- This file loads the others, and holds the loop and the outline of a frame.
@@ -17,8 +19,9 @@ local TILES_A_FRAME = 8 -- how many tiles are built in one frame
 
 local FOLDER = (debug.getinfo(1, "S").source:gsub("^@", "")):match("^(.*)[\\/][Ss]cripts[\\/]") or "ue4ss/Mods/GemGrid"
 local ENGINE_PICTURES = FOLDER .. "/icons/" -- for the engine, which takes this path as it is
--- UE4SS gives the path in UTF-8, but Lua opens files in the letters of the player's Windows: with Steam in a folder such as D:\游戏 it
--- finds nothing. The game runs in the folder of its exe, and the rest of the way from there has plain letters only.
+-- UE4SS gives the path in UTF-8, but Lua opens files in the letters of the player's Windows: with Steam in a folder
+-- such as D:\游戏 it finds nothing. The game runs in the folder of its exe, and the rest of the way from there has plain
+-- letters only.
 do
   local here = io.open(FOLDER .. "/Scripts/main.lua", "r")
   if here then

@@ -1,4 +1,5 @@
--- While the player carries something, the panel is only as wide as the game's own list, and see-through until the mouse is on it.
+-- While the player carries something, the panel is only as wide as the game's own list, and see-through until the mouse
+-- is on it.
 return function(game, settings, pages, window)
   local PICKUP_TIME = 0.6 -- seconds for a gem to show up in hand
   local EMPTY_TIME = 0.5 -- seconds that the hand has to be empty before the panel comes back
@@ -91,7 +92,8 @@ return function(game, settings, pages, window)
     end
   end
 
-  -- Between two stones that are placed one after the other the hand is empty for a moment, so the panel waits before it comes back.
+  -- Between two stones that are placed one after the other the hand is empty for a moment, so the panel waits before it
+  -- comes back.
   function M.update(panel, bench, now)
     local hand = panel.hand
     if isCarrying(panel, bench, now) then

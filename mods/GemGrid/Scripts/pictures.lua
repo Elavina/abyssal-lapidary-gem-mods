@@ -79,14 +79,16 @@ return function(game, FOLDER, ENGINE_FOLDER, drawer, gems)
 
   ---------------------------------------------------------------- drawing
 
-  -- The picture that is being drawn. It has only numbers in it and nothing of the game, so it goes on after a new level is loaded.
+  -- The picture that is being drawn. It has only numbers in it and nothing of the game, so it goes on after a new level
+  -- is loaded.
   local job
   local nextLook = 0
   local drawnCount = 0 -- since the last line in the log
   local tried = {} -- cuts drawn since the game was started, well or not: none is drawn twice
   local unwritable = false
 
-  -- A cut that has no picture yet, those of the player's gems first. The game is asked each time; nothing of its answer is kept.
+  -- A cut that has no picture yet, those of the player's gems first. The game is asked each time; nothing of its answer
+  -- is kept.
   local function nextCut(panel)
     local own = {}
     for _, id in ipairs(panel and panel.ids or {}) do

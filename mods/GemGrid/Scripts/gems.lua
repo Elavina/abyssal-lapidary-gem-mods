@@ -26,7 +26,8 @@ return function(game)
 
   ---------------------------------------------------------------- cuts
 
-  -- A cut goes by the name that the game itself has for it, such as RoundBrilliant, as in some languages two cuts are called the same.
+  -- A cut goes by the name that the game itself has for it, such as RoundBrilliant, as in some languages two cuts are
+  -- called the same.
   local titles = {} -- that name > what the cut is called on the screen
   local cutWritten = {} -- the cut as it is written in the name of a gem > that name, or false if there are two
 

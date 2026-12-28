@@ -1,5 +1,5 @@
--- What the mouse does with the gems: resting on a tile shows the game's own preview, and a click runs the same game function as a click on
--- that gem's row.
+-- What the mouse does with the gems: resting on a tile shows the game's own preview, and a click runs the same game
+-- function as a click on that gem's row.
 return function(game, ui, gems, pages)
   local alive, log, once, gemId = game.alive, game.log, game.once, game.gemId
 
@@ -42,8 +42,8 @@ return function(game, ui, gems, pages)
     end
   end
 
-  -- Finds the gem in the game's list as it is now, and what the game's own row would hand over for it. The rows on the screen must
-  -- agree with the list, otherwise nothing is done.
+  -- Finds the gem in the game's list as it is now, and what the game's own row would hand over for it. The rows on the
+  -- screen must agree with the list, otherwise nothing is done.
   local function findInList(panel, id)
     local bench = game.findBench(panel.pc)
     if not bench then

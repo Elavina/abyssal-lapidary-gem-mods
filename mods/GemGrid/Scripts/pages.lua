@@ -1,5 +1,5 @@
--- The pages of the game that the grid lies on: the Jewellery Bench, and the inventory, which is also the gem case and the auction.
--- Which one is open, and the few things that the mod changes on them.
+-- The pages of the game that the grid lies on: the Jewellery Bench, and the inventory, which is also the gem case and
+-- the auction. Which one is open, and the few things that the mod changes on them.
 return function(game)
   local alive, try, once = game.alive, game.try, game.once
 
@@ -18,7 +18,8 @@ return function(game)
 
   ---------------------------------------------------------------- which page is open
 
-  -- The page with the faceted gems of the inventory, the gem case or the auction. All of them are the same page in the same window.
+  -- The page with the faceted gems of the inventory, the gem case or the auction. All of them are the same page in the
+  -- same window.
   function M.findInventory(pc)
     if not alive(pc) then
       return

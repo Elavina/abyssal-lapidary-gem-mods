@@ -1,4 +1,5 @@
--- Writes PNG files, uncompressed. Plain Lua, meant to run in a coroutine: it pauses often, so that the game does not stutter.
+-- Writes PNG files, uncompressed. Plain Lua, meant to run in a coroutine: it pauses often, so that the game does not
+-- stutter.
 local M = {}
 
 local BYTES_AT_ONCE = 20000 -- then a pause

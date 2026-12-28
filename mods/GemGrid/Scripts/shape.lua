@@ -1,4 +1,5 @@
--- The shape of a cut: makes points and facets of the corners and triangles in the game's files. Plain Lua, no game objects.
+-- The shape of a cut: makes points and facets of the corners and triangles in the game's files. Plain Lua, no game
+-- objects.
 local floor, max, min, sqrt, abs = math.floor, math.max, math.min, math.sqrt, math.abs
 
 local M = {}
@@ -56,7 +57,8 @@ local function isMirrored(points, long)
   return true
 end
 
--- Gives the facets, each with the numbers of its points (a, b, c) and the direction it faces (nx, ny, nz), and the volume.
+-- Gives the facets, each with the numbers of its points (a, b, c) and the direction it faces (nx, ny, nz), and the
+-- volume.
 local function facetsOf(points, numbers, triangles, long)
   local facets, volume = {}, 0
   for i = 1, #triangles - 2, 3 do

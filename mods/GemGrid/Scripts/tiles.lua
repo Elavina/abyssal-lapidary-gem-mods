@@ -75,7 +75,8 @@ return function(game, ui, gems, pictures, controls, picking)
 
   ---------------------------------------------------------------- a gem
 
-  -- How large to draw a gem. A pear of 118 g has a side of 7.7; without a shape it is estimated from the cut and the weight.
+  -- How large to draw a gem. A pear of 118 g has a side of 7.7; without a shape it is estimated from the cut and the
+  -- weight.
   local function imageSize(gem, length)
     local side = gem.side or length * (math.max(gem.weight, 0.1) / DENSITY) ^ (1 / 3)
     return math.min(62, 17 + 45 * (side / 7.75) ^ 0.75)
