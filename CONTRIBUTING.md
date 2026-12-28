@@ -11,16 +11,57 @@
 | `tools/build.py` | Puts the mods together, and packs them for release |
 | `.github/workflows/release.yml` | Publishes a mod when its version is raised |
 
-An installed mod has these in its `Scripts` folder:
+An installed mod has all its code in its `Scripts` folder. In both mods, `main.lua` holds the start and the loop, and these come from `shared/`:
 
 | File | What it holds |
 |---|---|
-| `main.lua` | The feature itself, its start and its loop |
-| `game.lua` | Names and lookups in the game, safe calls, the log, shared variables. From `shared/` |
-| `panel.lua` | The widgets. From `shared/` |
-| `drawer.lua` | GemGrid only: draws the pictures of cuts |
+| `game.lua` | Names and lookups in the game, safe calls, the log, shared variables |
+| `panel.lua` | The widgets |
+| `panel_look.lua` | Colours, sizes, and UMG's numbers. `panel.lua` loads it |
 
-Each mod is installed without the other, so `tools/build.py` gives both a copy of the shared files. A change in `shared/` changes both mods: try both. `main.lua` loads them with `dofile` and passes in what is its own, such as its name. The two mods talk only through UE4SS shared variables (`GemGrid.*`, `MeleeStones.*`), so that each works without the other.
+MeleeStones, each file using only those above it:
+
+| File | What it holds |
+|---|---|
+| `settings.lua` | What there is to choose from, what the player chose, and `settings.txt` |
+| `gemgrid.lua` | What GemGrid says about its tab for the stones |
+| `workbench.lua` | The bench in the game: the player, the gem list, what is in hand and in the piece |
+| `inventory.lua` | Lends a stone to the inventory and takes it back; `lent.txt` |
+| `stock.lua` | What stones can be made of: a gem to copy for each cut, and the minerals |
+| `maker.lua` | Makes one stone, step by step |
+| `hand.lua` | The stone in hand: picked up, placed or put down, and the next one |
+| `layout.lua` | What lies where, in the tab and in the window |
+| `window.lua` | The open panel: opens, closes, updates, and does what its buttons say |
+
+GemGrid:
+
+<!-- TODO: the table of GemGrid's files comes with their restructuring -->
+
+| File | What it holds |
+|---|---|
+| `drawer.lua` | Draws the pictures of cuts |
+
+Each mod is installed without the other, so `tools/build.py` gives both a copy of the shared files. A change in `shared/` changes both mods: try both. The two mods talk only through UE4SS shared variables (`GemGrid.*`, `MeleeStones.*`), so that each works without the other.
+
+## How the code is written
+
+A file returns a function that takes what the file needs, and returns a table with what it offers:
+
+```lua
+return function(game, settings)
+  local M = {}
+
+  function M.doSomething()
+  end
+
+  return M
+end
+```
+
+- `main.lua` loads the files with `dofile` and hands each one those it needs. There is no `require` and there are no global names: WorkshopLoader, which some players use, runs all mods in one Lua state. A file with nothing but values, such as `panel_look.lua`, returns its table at once.
+- What changes while the mod runs belongs to one file. Others read it there (`hand.stone`, `window.panel`), and leave changes to the functions of that file. The exceptions are the settings and `hand.note`, which `window.lua` sets when a button is clicked.
+- About 200 lines are a sign that a file does too much. It is a rule of thumb: 250 lines about one thing are fine.
+- [StyLua](https://github.com/JohnnyMorganz/StyLua) does the formatting, by the rules in `stylua.toml`: `stylua mods shared tests`. It leaves comments alone; keep them within 120 characters.
 
 ## Trying a change
 
