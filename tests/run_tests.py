@@ -66,6 +66,7 @@ def run(test: Path, mods: list[str], before: str, shared: tuple[str, int], body:
             error = call(code)
         except LuaError as e:
             error = str(e)
+        del call, lua  # closes files a test left open; Windows cannot delete open files
     if error is None:
         return None
 
