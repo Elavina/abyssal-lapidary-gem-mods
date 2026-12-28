@@ -6,6 +6,7 @@
 
 ## MeleeStones Unreleased
 - The mouse wheel no longer zooms the jewellery while the mouse is on the panel.
+- Its window goes away when the bench shows another page in place of the gem list.
 
 ## GemGrid 1.0.3
 - Starts when Steam is in a folder with letters that Windows' own language does not have, such as `D:\游戏`.

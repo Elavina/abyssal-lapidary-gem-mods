@@ -71,17 +71,8 @@ end
 local pc_, nextPc = nil, 0
 local function findBench() return game.findBench(pc_) end
 local function findShapes() return game.findShapes() or error("the game's gem shapes were not found", 0) end
--- is the gem list on the screen: the list and everything it lies in. The list itself and its window may be hidden by GemGrid.
-local function onScreen(part)
-  local w = part
-  for _ = 1, 40 do
-    if not w:IsVisible() then return false end
-    if w ~= part and w:GetRenderOpacity() < .05 and not game.present("GemGrid") then return false end
-    w = w:GetParent()
-    if not alive(w) then return true end
-  end
-  return true
-end
+-- The gem list and its window may be hidden by GemGrid.
+local function gridIsThere() return game.present("GemGrid") end
 
 ---------------------------------------------------------------- what can be made
 
@@ -581,7 +572,7 @@ local function tick()
   end
   if broken then return end
   local list = bench.ListView_Gems_0
-  local here = alive(list) and #bench.SortedItemArray > 0 and onScreen(list)
+  local here = alive(list) and #bench.SortedItemArray > 0 and game.onScreen(list, gridIsThere)
   if here then game.tell("MeleeStones.alive", now) end
   if H.held or H.repeatAt then watch(bench, pawn, now) end
   game.tell("MeleeStones.busy", (H.held or H.repeatAt) and true or false)
