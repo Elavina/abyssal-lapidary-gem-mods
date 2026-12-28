@@ -37,9 +37,11 @@ return function(settings)
       height = 590,
       width = 0,
       contentWidth = 0, -- of the tiles
+      swatchStep = 0, -- from one colour button to the next, see controls.lua
       dragging = false, -- the player holds the edge
       dragged = false, -- and has just let it go
       scrollGoal = nil, -- where to scroll to
+      scrollFrames = 0, -- for how many more frames to do so
       toTop = false, -- scroll there after the next layout
       followed = nil, -- the gem to scroll to after the next layout
 
@@ -50,6 +52,7 @@ return function(settings)
       framesWithoutShapes = 0,
       inUse = {}, -- by id: gems that are in the piece
       selected = nil, -- the id of the gem that is selected in the game
+      marksState = nil, -- inUse and selected as one text, to see when they change
       showPrices = kind == "inventory",
       pricesChecked = false,
 
