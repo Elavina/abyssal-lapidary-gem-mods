@@ -21,6 +21,15 @@ def check_syntax() -> list[str]:
     return [e for e in errors if e]
 
 
+def check_shared() -> list[str]:
+    """Each mod is installed without the other, so both have a copy of these files."""
+    return [
+        f"{name} is not the same in all mods: copy the one you changed to the others"
+        for name in ("game.lua", "panel.lua")
+        if len({p.read_bytes() for p in MODS.glob(f"*/Scripts/{name}")}) != 1
+    ]
+
+
 def sections(text: str) -> list[tuple[str, str, int]]:
     """Splits a test file at its lines starting with "---- ": (title, text, number of the first line)."""
     found, title, lines, first = [], "head", [], 1
@@ -81,6 +90,9 @@ def main() -> int:
     failed = 0
     for error in check_syntax():
         print("SYNTAX", error)
+        failed += 1
+    for error in check_shared():
+        print("FAILED", error)
         failed += 1
     for test in sorted(TESTS.glob("test_*.lua")):
         if wanted not in test.name:

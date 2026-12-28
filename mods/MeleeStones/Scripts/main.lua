@@ -10,11 +10,8 @@
 --   * In its own folder it writes settings.txt, and lent.txt: the numbers of its own stones, so that it never takes back any other.
 --   * If the mod GemGrid is there, the stones are a tab in its panel. Otherwise they have a small window of their own.
 --   * No hooks and no keys.
--- Panel helpers (construct, paint, layer, click flags) are adapted from FacetPlanner, abyssal-lapidary-mods,
--- MIT License, Copyright (c) 2026 abyssal-lapidary-mods contributors. See LICENSE.txt.
 
 local VERSION = "1.0.2"
-local TAG = "[MeleeStones] "
 local MAX_GRAMS = 2 -- the hard limit, whatever SIZES says
 local PICKUP_TIME, HAND_PATIENCE = .8, .5 -- seconds: for a stone to show up in hand, and for the hand to be empty before it counts as put down
 local REPEAT_DELAY, REPEAT_PATIENCE = .12, 1.5 -- seconds: from placing a stone to the next, and how long to wait for the hand to be free
@@ -24,19 +21,11 @@ local CUTS = { { "Round Brilliant", "round", "FacetMethod_RoundBrilliant" }, { "
 local BASICS = { "Diamond", "Ruby", "Sapphire", "Emerald" } -- always offered, as far as the game has them
 local X, Y, WIDTH, HEIGHT = 590, 96, 400, 236 -- the place of its own window on a 1920 x 1080 page
 
-local ITEM_ID = "GUID_44_CF0465C64EEA089B43C7A499DA43F817"
-local DETAILS = "Details_16_08FF735E42DE547762A391ADC75E158A"
-local PRICE = "Price_41_F5E48C544D681677211CA3975B2E0158"
 local BAG = "ItemDatas_3_28F8F1D544E3D5116DBFFAA42FE6A953"
-local GEMS = 3 -- the game's number for faceted gems in the inventory
 local MODIFIERS = "Modifiers_49_3134AC55490079CA4C4E66A24A83A787"
-local LIB = "/Game/AGCMC/Misc/FunctionLibraryGCMC.Default__FunctionLibraryGCMC_C"
 local IDENTITY = "/Script/GCMC.Default__JewelryGemIdentityLibrary"
 local MINERALS = "/Game/AGCMC/OreAndGem/DT_MineralMaterial.DT_MineralMaterial"
 local SESSION = "/Game/AGCMC/OreAndGem/Adornment/BP_AdornmentEditSession.BP_AdornmentEditSession_C"
-local FRAME = "/Game/AGCMC/UIMisc/WBPs/WBP_GCMCBorder.WBP_GCMCBorder_C"
-local FONTS = "/Game/AGCMC/UIMisc/Fonts/SourceHanSerifSC-"
-local BENCH = "BP_AdornmentWorkbench_C" -- what the player controls at the Jewellery Bench
 local FOLDER = (debug.getinfo(1, "S").source:gsub("^@", "")):match("^(.*)[\\/][Ss]cripts[\\/]") or "ue4ss/Mods/MeleeStones"
 local PICTURES = FOLDER .. "/icons/" -- for the engine, which takes this path as it is
 -- UE4SS gives the path in UTF-8, but Lua opens files in the letters of the player's Windows: with Steam in a folder such as D:\游戏 it
@@ -46,129 +35,14 @@ do
   if here then here:close() else FOLDER = FOLDER:match("^.*[\\/][Ww]in64[\\/](.*)$") or FOLDER end
 end
 
----------------------------------------------------------------- basics
+local game = dofile(FOLDER .. "/Scripts/game.lua")("MeleeStones")
+local log, once, alive, find, try, gemId = game.log, game.once, game.alive, game.find, game.try, game.gemId
+local ITEM_ID, DETAILS, PRICE = game.ITEM_ID, game.DETAILS, game.PRICE
 
-local reported = {}
-local function log(s) print(TAG .. tostring(s) .. "\n") end
-local function once(s) s = tostring(s); if not reported[s] then reported[s] = true; log(s) end end
--- Calling a method on an object that the game has destroyed crashes the game, and pcall does not help. So this comes before every call.
-local function alive(o) return type(o) == "userdata" and o:IsValid() end
-local function find(path) local o = StaticFindObject(path); if alive(o) then return o end error("not loaded: " .. path, 0) end
-local function try(what, fn, ...)
-  local ok, v = pcall(fn, ...)
-  if ok then return v end
-  once(what .. ": " .. tostring(v))
-end
-local function className(o) return o:GetClass():GetFName():ToString() end
-
----------------------------------------------------------------- gems
-
-local function guidText(g) return string.format("%08X%08X%08X%08X", g.A & 0xffffffff, g.B & 0xffffffff, g.C & 0xffffffff, g.D & 0xffffffff) end
-local function gemId(item) return guidText(item[ITEM_ID]) end
-
-local function srgb(c) c = math.max(0, math.min(1, c)); return c <= 0.0031308 and c * 12.92 or 1.055 * c ^ (1 / 2.4) - 0.055 end
-local function family(c)
-  local r, g, b = srgb(c[1]), srgb(c[2]), srgb(c[3])
-  local hi, lo = math.max(r, g, b), math.min(r, g, b)
-  local d, h = hi - lo, 0
-  local s = hi > 0 and d / hi or 0
-  if d > 0 then
-    if hi == r then h = (g - b) / d % 6 elseif hi == g then h = (b - r) / d + 2 else h = (r - g) / d + 4 end
-    h = h * 60
-  end
-  if s < 0.13 then return "White", h end
-  if h >= 15 and h < 50 and s < 0.35 then return "Brown", h end
-  if h >= 345 or h < 10 then return s >= 0.5 and "Red" or "Pink", h end
-  if h < 38 then return "Orange", h end
-  if h < 66 then return "Yellow", h end
-  if h < 158 then return "Green", h end
-  if h < 190 then return "Teal", h end
-  if h < 245 then return c[2] > 0.35 and "Light blue" or "Blue", h end
-  if h < 312 then return "Purple", h end
-  return "Pink", h
-end
-
----------------------------------------------------------------- widgets
-
-local function rgba(r, g, b, a) return { R = r, G = g, B = b, A = a or 1 } end
-local WHITE, GOLD = rgba(.76, .62, .44), rgba(1, .86, .62) -- the game's cream, and its brighter text
-local DARK, BRASS, CLEAR, TILE, GLOW = rgba(.002, .0015, .001, .93), rgba(.27, .165, .092), rgba(0, 0, 0, 0), rgba(.006, .005, .004, .9), rgba(.09, .08, .068, .9)
-local COLLAPSED, NO_CLICKS, NO_CLICKS_SELF = 1, 3, 4 -- ESlateVisibility
-local FILL = 0 -- EHorizontalAlignment, EVerticalAlignment
-
-local function construct(class, outer)
-  local o = StaticConstructObject(find("/Script/UMG." .. class), outer)
-  if not alive(o) then error("could not create " .. class, 0) end
-  return o
-end
-local function pad(n) return { Left = n, Top = n, Right = n, Bottom = n } end
-local function paint(brush, fill, line, width, radius)
-  local r, o = radius or 0, brush.OutlineSettings
-  brush.DrawAs = 4 -- rounded box
-  brush.TintColor = { SpecifiedColor = fill, ColorUseRule = 0 }
-  o.RoundingType = 0
-  o.CornerRadii = { X = r, Y = r, Z = r, W = r }
-  o.Color = { SpecifiedColor = line or fill, ColorUseRule = 0 }
-  o.Width = line and width or 0
-end
-local function box(outer, fill, line, width, radius)
-  local b = construct("Border", outer)
-  paint(b.Background, fill, line, width, radius)
-  b:SetPadding(pad(0)); b:SetVisibility(NO_CLICKS)
-  return b
-end
-local function rawButton(outer, normal, line, hover)
-  local b = construct("Button", outer)
-  local s = b.WidgetStyle
-  paint(s.Normal, normal, line, 1, 0)
-  paint(s.Hovered, hover or normal, hover and line and WHITE or line, 1, 0)
-  paint(s.Pressed, hover or normal, hover and line and GOLD or line, 1, 0)
-  paint(s.Disabled, CLEAR)
-  s.NormalPadding, s.PressedPadding = pad(0), pad(0)
-  b.IsFocusable = false -- the keyboard stays with the game
-  return b
-end
-local function text(outer, size, color, s)
-  local tb = construct("TextBlock", outer)
-  local weight = size <= 10 and "SemiBold" or "Medium" -- small letters are drawn thinner, which makes them look far apart
-  local name = "SourceHanSerifSC-" .. weight .. "_Font"
-  local font = StaticFindObject(FONTS .. weight .. "_Font." .. name)
-  if alive(font) then tb.Font.FontObject = font; tb.Font.TypefaceFontName = FName("None") end
-  tb.Font.Size = size
-  if size <= 10 then tb.Font.LetterSpacing = -12 end
-  tb:SetColorAndOpacity({ SpecifiedColor = color, ColorUseRule = 0 })
-  tb:SetVisibility(NO_CLICKS)
-  if s then tb:SetText(FText(s)) end
-  return tb
-end
-local function at(canvas, child, x, y, w, h)
-  local slot = canvas:AddChildToCanvas(child)
-  if not alive(slot) then error("could not place a part of the panel", 0) end
-  slot:SetAutoSize(false)
-  slot:SetPosition({ X = x, Y = y }); slot:SetSize({ X = w, Y = h })
-  return slot
-end
-local function fillWith(parent, child)
-  local slot = parent:SetContent(child)
-  if not alive(slot) then error("could not fill a part of the panel", 0) end
-  slot:SetPadding(pad(0)); slot:SetHorizontalAlignment(FILL); slot:SetVerticalAlignment(FILL)
-end
-
--- an empty full screen layer: one of the game's small widgets with its contents swapped for a canvas
--- what other mods can see of this one, and this one of them; "alive" is the time of the last sign of life
-local function tell(name, v) pcall(function() ModRef:SetSharedVariable(name, v) end) end
-local function ask(name) local ok, v = pcall(function() return ModRef:GetSharedVariable(name) end); return ok and v or nil end
-local function present(mod) local t = ask(mod .. ".alive"); return type(t) == "number" and math.abs(os.clock() - t) < 1.5 end
-
-local function layer(pc, order)
-  local host = find("/Script/UMG.Default__WidgetBlueprintLibrary"):Create(pc, find(FRAME), pc)
-  if not alive(host) or not alive(host.WidgetTree) then error("could not create the layer", 0) end
-  local canvas = construct("CanvasPanel", host.WidgetTree)
-  host.WidgetTree.RootWidget = canvas
-  canvas:SetVisibility(NO_CLICKS_SELF); host:SetVisibility(NO_CLICKS_SELF)
-  host:AddToViewport(order)
-  return host, canvas
-end
+local S, broken -- S: everything about the open panel
+local ui = dofile(FOLDER .. "/Scripts/panel.lua")(game, PICTURES, function() return S end)
+local rgba, at, box, text, plain, show, say, tint = ui.rgba, ui.at, ui.box, ui.text, ui.plain, ui.show, ui.say, ui.tint
+local WHITE, GOLD, BRASS, CLEAR = ui.WHITE, ui.GOLD, ui.BRASS, ui.CLEAR
 
 ---------------------------------------------------------------- settings (kept in this mod's folder)
 
@@ -195,34 +69,25 @@ end
 ---------------------------------------------------------------- where we are
 
 local pc_, nextPc = nil, 0
-local function findBench()
-  if not alive(pc_) then return end
-  local pawn = pc_.Pawn
-  if not alive(pawn) or className(pawn) ~= BENCH then return end
-  local bench = pawn.WBP_JewelryMaking
-  if alive(bench) and bench:IsVisible() then return bench, pawn end
-end
-local function findShapes() -- the actor that keeps the shapes of all gems
-  local o = FindFirstOf("BP_FacetStoneSaveActor_C")
-  if not alive(o) then error("the game's gem shapes were not found", 0) end
-  return o
-end
+local function findBench() return game.findBench(pc_) end
+local function findShapes() return game.findShapes() or error("the game's gem shapes were not found", 0) end
 -- is the gem list on the screen: the list and everything it lies in. The list itself and its window may be hidden by GemGrid.
 local function onScreen(part)
   local w = part
   for _ = 1, 40 do
     if not w:IsVisible() then return false end
-    if w ~= part and w:GetRenderOpacity() < .05 and not present("GemGrid") then return false end
+    if w ~= part and w:GetRenderOpacity() < .05 and not game.present("GemGrid") then return false end
     w = w:GetParent()
     if not alive(w) then return true end
   end
   return true
 end
+
 ---------------------------------------------------------------- what can be made
 
 -- For each cut one of the player's gems to copy the shape from, and all minerals to choose from.
 local function stock(bench)
-  local lib, shapes, items = find(LIB), findShapes().GemMeshDatas, bench.SortedItemArray
+  local lib, shapes, items = find(game.LIB), findShapes().GemMeshDatas, bench.SortedItemArray
   local models, minerals, order = {}, {}, {}
   for i = 1, #items do
     local item, d, full = items[i], {}, {}
@@ -250,7 +115,7 @@ local function stock(bench)
     if row then
       local c = row.Color
       m.color, m.name = { c.R, c.G, c.B }, row.MineralName:ToString()
-      m.family, m.hue = family(m.color)
+      m.family, m.hue = game.family(m.color)
       known[#known + 1] = m
     else once("the game has no mineral called " .. m.row) end
   end
@@ -312,7 +177,7 @@ local function store()
 end
 local function bag() -- the list of faceted gems in it
   local gems
-  store().Items:ForEach(function(k, v) if k:get() == GEMS then gems = v:get()[BAG] return true end end)
+  store().Items:ForEach(function(k, v) if k:get() == game.GEMS then gems = v:get()[BAG] return true end end)
   if not gems then error("the inventory has no gems", 0) end
   return gems
 end
@@ -325,7 +190,7 @@ local function settle(p)
   if not p then return end
   return try("taking back a stone", function()
     if not inBag(p.id) then return false end
-    store():TryTakeItemByGuid(p.guid, GEMS, false, {}, {})
+    store():TryTakeItemByGuid(p.guid, game.GEMS, false, {}, {})
     if inBag(p.id) then error("the stone is still in the inventory", 0) end
     findShapes():RemoveMeshData(p.guid)
     return true
@@ -380,7 +245,7 @@ local function make(bench, pawn, model, mineral, grams, cutName)
   else
     mesh.MineralMaterial = find(MINERALS):FindRow(mineral.row)
     local at = {}
-    find(LIB):GetIndexFromMaterialName(FName(mineral.row), pc_, at)
+    find(game.LIB):GetIndexFromMaterialName(FName(mineral.row), pc_, at)
     if at["Material Index"] then mesh.MineralMaterial.MaterialIndex = at["Material Index"] end
   end
   mesh.MineralRowName = FName(mineral.row)
@@ -430,7 +295,7 @@ local function pickUp(bench, item)
   local list = bench.ListView_Gems_0
   if not alive(list) then error("the bench's gem list is gone", 0) end
   local entry, rows, row = list:GetItemAt(0), list.EntryWidgetPool.ActiveWidgets, nil
-  for i = 1, #rows do if alive(rows[i]) and className(rows[i]) == "WBP_JewelryCompitem_C" then row = rows[i] break end end
+  for i = 1, #rows do if alive(rows[i]) and game.className(rows[i]) == "WBP_JewelryCompitem_C" then row = rows[i] break end end
   if not row then error("the bench's gem list has no rows", 0) end
   local comp = alive(entry) and entry.Comp or nil
   if not alive(comp) then comp = row.DA_Comp end
@@ -439,88 +304,17 @@ end
 
 ---------------------------------------------------------------- the panel
 
-local S, broken
 local H = { count = 0 } -- the stone in hand; it stays when the panel is closed or moved
-local function show(w, on, how) how = on and (how or NO_CLICKS) or COLLAPSED; if S.seen[w] ~= how then S.seen[w] = how; w:SetVisibility(how) end end
-local function say(tb, s) if S.said[tb] ~= s then S.said[tb] = s; tb:SetText(FText(s)) end end
-local function tint(tb, c) if S.tints[tb] ~= c then S.tints[tb] = c; tb:SetColorAndOpacity({ SpecifiedColor = c, ColorUseRule = 0 }) end end
-
--- Every button throws a small empty widget of its own out of one box when it is clicked. One look at that box each frame is enough
--- for all buttons, and no short click is missed.
-local function listen(b)
-  local flag = construct("SizeBox", S.flags)
-  b.w.OnClicked:Add(flag, "RemoveFromParent")
-  S.flags:AddChildToVerticalBox(flag)
-  b.flag = flag:GetAddress()
-end
-local function register(b) S.buttons[#S.buttons + 1] = b; listen(b); return b end
-local function clicks()
-  local hit, there, n = {}, {}, S.flags:GetChildrenCount()
-  if n == #S.buttons then return hit end
-  for i = 0, n - 1 do there[S.flags:GetChildAt(i):GetAddress()] = true end
-  for _, b in ipairs(S.buttons) do if not there[b.flag] then hit[#hit + 1] = b; listen(b) end end
-  return hit
-end
-
--- Pictures of this mod, loaded when first needed. An invisible Image on the panel keeps each one from being thrown away.
-local function picture(name)
-  local t = S.pictures[name]
-  if alive(t) then return t end
-  t = find("/Script/Engine.Default__KismetRenderingLibrary"):ImportFileAsTexture2D(S.pc, PICTURES .. name .. ".png")
-  if not alive(t) then error("picture cannot be read: " .. name, 0) end
-  local keep = construct("Image", S.flags)
-  keep:SetBrushFromTexture(t, false)
-  at(S.stock, keep, 0, 0, 1, 1)
-  S.pictures[name] = t
-  return t
-end
-local function plain(canvas, file, x, y, w, h, color)
-  local i = construct("Image", canvas)
-  i:SetBrushFromTexture(picture(file), false)
-  i:SetColorAndOpacity(color)
-  i:SetVisibility(NO_CLICKS)
-  return i, at(canvas, i, x, y, w, h)
-end
-local function gemImage(canvas, icon, color, cx, cy, size)
-  local first
-  for _, part in ipairs({ { icon, rgba(color[1], color[2], color[3]) }, { icon .. "-lines", rgba(1, 1, 1) } }) do
-    local w = plain(canvas, part[1], cx - size / 2, cy - size / 2, size, size, part[2])
-    first = first or w
-  end
-  return first
-end
--- a canvas that fills a button
-local function frame(b)
-  local c = construct("CanvasPanel", b)
-  c:SetVisibility(NO_CLICKS)
-  fillWith(b, c)
-  return c
-end
--- a frame like the game's buttons have: a bronze line, and a small square in two of its corners
-local function corners(canvas, w, h)
-  at(canvas, box(canvas, CLEAR, BRASS, 1, 0), 0, 0, 5, 5)
-  at(canvas, box(canvas, CLEAR, BRASS, 1, 0), w - 5, h - 5, 5, 5)
-end
-local function wordButton(canvas, x, y, w, h, label, run, size)
-  local b = rawButton(canvas, TILE, BRASS, GLOW)
-  local c = frame(b)
-  corners(c, w, h)
-  size = size or 11
-  local t = text(c, size, WHITE, label)
-  t:SetJustification(1); t:SetTextOverflowPolicy(1); t:SetClipping(1)
-  at(c, t, 4, (h - size * 1.95) / 2, w - 8, size * 1.95)
-  return register({ w = b, text = t, run = run, slot = at(canvas, b, x, y, w, h) })
-end
 
 local act = {}
 local chosenMineral
 local function signs(bench, pawn)
-  local piece, picture = pawn.CurrentJewelryCompPhantom, bench.SizeBox_CompPhantom
-  return alive(piece) and not piece:IsActorBeingDestroyed() or alive(picture) and picture:IsVisible() and picture:GetRenderOpacity() > .01
+  local s = game.heldSigns(bench, pawn)
+  return s.piece or s.picture
 end
 local function placed(bench, id)
   local docked = bench.DockedGemGuids
-  for i = 1, #docked do if guidText(docked[i]) == id then return true end end
+  for i = 1, #docked do if game.guidText(docked[i]) == id then return true end end
   return false
 end
 local models, minerals -- see stock
@@ -639,18 +433,18 @@ local function swatchRows(page, x0, y0, w, step, bw, bh)
     local x, y = x0 + col * step, y0 + row * (bh + step - bw)
     local line = box(page, CLEAR, GOLD, 1, 0)
     at(page, line, x - 2, y - 2, bw + 4, bh + 4)
-    local b = rawButton(page, c, BRASS, c)
+    local b = ui.rawButton(page, c, BRASS, c)
     at(page, b, x, y, bw, bh)
-    S.swatches[i] = register({ w = b, m = m, run = act.mineral, line = line })
+    S.swatches[i] = ui.register({ w = b, m = m, run = act.mineral, line = line })
     rows = row + 1
   end
   return y0 + rows * (bh + step - bw)
 end
 local function cutTile(page, n, x, y, w, h, named)
-  local b = rawButton(page, TILE, rgba(.05, .035, .022), GLOW)
-  local c = frame(b)
+  local b = ui.rawButton(page, ui.TILE, rgba(.05, .035, .022), ui.GLOW)
+  local c = ui.frame(b)
   local cy = named and 35 or h / 2
-  local tints = { (gemImage(c, CUTS[n][2], { 1, 1, 1 }, w / 2, cy, named and 50 or 42)), (gemImage(c, CUTS[n][2] .. "-side", { 1, 1, 1 }, w - (named and 13 or 10), named and 11 or 9, named and 22 or 17)) }
+  local tints = { (ui.gemImage(c, CUTS[n][2], { 1, 1, 1 }, w / 2, cy, named and 50 or 42)), (ui.gemImage(c, CUTS[n][2] .. "-side", { 1, 1, 1 }, w - (named and 13 or 10), named and 11 or 9, named and 22 or 17)) }
   if named then
     local t = text(c, 8, WHITE, CUTS[n][1])
     t:SetJustification(1); t:SetAutoWrapText(true)
@@ -659,11 +453,11 @@ local function cutTile(page, n, x, y, w, h, named)
   local shade = box(c, rgba(0, 0, 0, .7), nil, 0, 0); at(c, shade, 0, 0, w, h)
   local line = box(c, rgba(1, .9, .75, .07), GOLD, 1, 0); at(c, line, 0, 0, w, h)
   at(page, b, x, y, w, h)
-  S.cuts[n] = register({ w = b, n = n, run = act.cut, tints = tints, shade = shade, line = line })
+  S.cuts[n] = ui.register({ w = b, n = n, run = act.cut, tints = tints, shade = shade, line = line })
 end
 local function sizeButton(page, n, x, y, w, h)
   local g = SIZES[n]
-  local b = wordButton(page, x, y, w, h, (g < 1 and "0.5" or string.format("%d", g)) .. " g", act.size, 10)
+  local b = ui.wordButton(page, x, y, w, h, (g < 1 and "0.5" or string.format("%d", g)) .. " g", act.size, 10)
   b.n = n
   b.line = box(page, rgba(1, .9, .75, .07), GOLD, 1, 0); at(page, b.line, x, y, w, h)
   S.sizes[n] = b
@@ -684,8 +478,8 @@ local function buildDocked(page, w)
   y = y + 116
   at(page, box(page, rgba(.12, .075, .043)), x, y, w - 4, 1); y = y + 14
   local half = math.min(330, w * .62)
-  wordButton(page, x, y, half, 36, "Pick up a stone", act.pick, 12)
-  S.again = wordButton(page, x + half + 8, y, math.min(190, w - half - 14), 36, "", act.again, w < 420 and 8 or 10)
+  ui.wordButton(page, x, y, half, 36, "Pick up a stone", act.pick, 12)
+  S.again = ui.wordButton(page, x + half + 8, y, math.min(190, w - half - 14), 36, "", act.again, w < 420 and 8 or 10)
   y = y + 46
   S.info = text(page, 10, MUTED, "")
   S.info:SetAutoWrapText(true)
@@ -696,12 +490,12 @@ local function buildOwn(page, w, h)
   local bronze = rgba(.42, .27, .16)
   plain(page, "ui-line", 0, 0, w, 2, bronze); plain(page, "ui-line", 0, h - 2, w, 2, bronze); plain(page, "ui-diamond", w / 2 - 9, -10, 18, 18, bronze)
   at(page, text(page, 12, GOLD, "Paste stones"), 12, 8, 200, 24)
-  wordButton(page, w - 72, 9, 60, 21, "Close", function() act.open(false) end, 8)
+  ui.wordButton(page, w - 72, 9, 60, 21, "Close", function() act.open(false) end, 8)
   swatchRows(page, 12, 38, w - 24, 25, 20, 17)
   for n = 1, #CUTS do cutTile(page, n, 11 + (n - 1) * 68, 112, 62, 62, false) end
   for n = 1, #SIZES do sizeButton(page, n, 220 + (n - 1) * 57, 112, 52, 27) end
-  S.again = wordButton(page, 220, 146, 166, 28, "", act.again, 9)
-  wordButton(page, 11, 182, w - 22, 27, "Pick up a stone", act.pick, 10)
+  S.again = ui.wordButton(page, 220, 146, 166, 28, "", act.again, 9)
+  ui.wordButton(page, 11, 182, w - 22, 27, "Pick up a stone", act.pick, 10)
   S.info = text(page, 9, MUTED, "")
   S.info:SetTextOverflowPolicy(1); S.info:SetClipping(1)
   at(page, S.info, 12, h - 24, w - 24, 18)
@@ -720,37 +514,21 @@ local function open(bench, where)
   local s = S
   if s.open and not H.held then sweep() end
   if s.open then models, minerals = stock(bench) end
-  s.host, s.canvas = layer(pc_, 0)
-  local lib = find("/Script/UMG.Default__WidgetLayoutLibrary")
-  local size, scale = lib:GetViewportSize(pc_), lib:GetViewportScale(pc_)
-  s.k = where and where.k or size.Y / scale / 1080
-  if not (s.k > .3 and s.k < 4) then s.k = 1 end
-  s.flags = construct("VerticalBox", s.canvas); s.flags:SetVisibility(COLLAPSED); s.canvas:AddChildToCanvas(s.flags)
-  s.stock = construct("CanvasPanel", s.canvas); s.stock:SetVisibility(COLLAPSED); s.canvas:AddChildToCanvas(s.stock)
+  ui.openLayer(0)
+  s.k = where and where.k or ui.pageScale(pc_)
   if not s.open then
-    wordButton(s.canvas, X * s.k, Y * s.k, 120, 30, "Paste stones", function() act.open(true) end, 11)
+    ui.wordButton(s.canvas, X * s.k, Y * s.k, 120, 30, "Paste stones", function() act.open(true) end, 11)
     return
   end
   local x, y, w, h = X, Y, WIDTH, HEIGHT
   if where then x, y, w, h = where.x, where.y, where.w, where.h end
-  local back = rawButton(s.canvas, where and CLEAR or DARK, nil) -- a button, so that clicks on it never reach what is behind
-  local panel = construct("SizeBox", s.canvas)
+  local back = ui.rawButton(s.canvas, where and CLEAR or ui.DARK, nil) -- a button, so that clicks on it never reach what is behind
+  local panel = ui.construct("SizeBox", s.canvas)
   panel:SetWidthOverride(w); panel:SetHeightOverride(h)
-  fillWith(panel, back)
-  -- Around everything on the panel: set to Always, it keeps the mouse wheel from the bench even with nothing to scroll
-  local wheel = construct("ScrollBox", back)
-  try("mouse wheel", function()
-    wheel.WidgetStyle.VerticalScrolledContentPadding = pad(0) -- by default 1 at the bottom: enough to make the panel scroll
-    wheel:SetClipping(0) -- the diamond stands out above the edge
-    wheel:SetConsumeMouseWheel(1)
-  end)
-  fillWith(back, wheel)
-  local page = construct("CanvasPanel", wheel)
-  wheel:AddChild(page)
+  ui.fillWith(panel, back)
+  local page = ui.wheelPage(back)
   s.back, s.panel, s.alpha = back, panel, 1
-  local slot = s.canvas:AddChildToCanvas(panel)
-  slot:SetAutoSize(true); slot:SetPosition({ X = x * s.k, Y = y * s.k })
-  if math.abs(s.k - 1) > .02 then panel:SetRenderTransformPivot({ X = 0, Y = 0 }); panel:SetRenderScale({ X = s.k, Y = s.k }) end
+  ui.place(s.canvas, panel, x, y, s.k)
   if where then buildDocked(page, w) else buildOwn(page, w, h) end
 end
 
@@ -763,8 +541,8 @@ local function describe()
 end
 -- what GemGrid says about the room it has for this: nil without it, false if its tab is not the open one
 local function dock()
-  if not present("GemGrid") then return end
-  local v = { tostring(ask("GemGrid.dock") or ""):match("^(%S+) (%S+) (%S+) (%S+) (%S+) (%S+) (%S+)$") }
+  if not game.present("GemGrid") then return end
+  local v = { tostring(game.ask("GemGrid.dock") or ""):match("^(%S+) (%S+) (%S+) (%S+) (%S+) (%S+) (%S+)$") }
   if #v < 7 then return false end
   for i = 1, 7 do v[i] = tonumber(v[i]) end
   return { x = v[1], y = v[2], w = v[3], h = v[4], k = v[5], alpha = v[6], born = v[7] }
@@ -785,7 +563,7 @@ local function tick()
     pc_, nextPc = pc, 0
   end
   if S then
-    for _, b in ipairs(clicks()) do
+    for _, b in ipairs(ui.clicks()) do
       b.run(b)
       if S.reopen then break end
     end
@@ -798,23 +576,23 @@ local function tick()
   local bench, pawn = findBench()
   if not bench then
     if H.held or pending or models then drop() end
-    close(); tell("MeleeStones.alive", 0); tell("MeleeStones.busy", false); broken = nil
+    close(); game.tell("MeleeStones.alive", 0); game.tell("MeleeStones.busy", false); broken = nil
     return
   end
   if broken then return end
   local list = bench.ListView_Gems_0
   local here = alive(list) and #bench.SortedItemArray > 0 and onScreen(list)
-  if here then tell("MeleeStones.alive", now) end
+  if here then game.tell("MeleeStones.alive", now) end
   if H.held or H.repeatAt then watch(bench, pawn, now) end
-  tell("MeleeStones.busy", (H.held or H.repeatAt) and true or false)
+  game.tell("MeleeStones.busy", (H.held or H.repeatAt) and true or false)
   -- GemGrid's panel takes a moment to come: no window of its own in the meantime
   if not here then gone = now; close() return end
   if where == nil and now - gone < .4 then return end
   if where == false then close() return end
   if S and ((S.where ~= nil) ~= (where ~= nil) or where and (S.where.w ~= where.w or S.where.x ~= where.x or S.where.y ~= where.y or S.where.k ~= where.k or S.where.born ~= where.born)) then close() end
   if not S then open(bench, where) end
-  if not S.open then tell("MeleeStones.hover", false) return end
-  tell("MeleeStones.hover", S.back:IsHovered())
+  if not S.open then game.tell("MeleeStones.hover", false) return end
+  game.tell("MeleeStones.hover", S.back:IsHovered())
   if S.dirty then draw() end
   describe()
 end
@@ -822,10 +600,7 @@ end
 loadSettings()
 loadLent()
 RegisterLoadMapPreHook(function() S, pc_, broken, pending, store_, models, minerals, H = nil, nil, nil, nil, nil, nil, nil, { count = 0 } end) -- everything from the old level is gone
--- Only one copy runs: should the player have it twice (say from the Workshop and by hand), the last one started does the work.
-local COPY = tostring({}) .. os.clock()
-tell("MeleeStones.copy", COPY)
-local function mine() return ask("MeleeStones.copy") == COPY end
+local mine = game.onlyCopy()
 LoopInGameThreadWithDelay(1, function()
   if not mine() then if S or pending then pcall(drop); pcall(close); S = nil end return end
   local ok, err = pcall(tick)
@@ -835,7 +610,7 @@ LoopInGameThreadWithDelay(1, function()
     pcall(close)
     pcall(drop)
     S = nil
-    tell("MeleeStones.alive", 0); tell("MeleeStones.busy", false)
+    game.tell("MeleeStones.alive", 0); game.tell("MeleeStones.busy", false)
   end
 end)
 log("ready, version " .. VERSION)
