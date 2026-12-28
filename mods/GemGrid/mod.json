@@ -2,7 +2,7 @@
   "id": "GemGrid",
   "title": "GemGrid",
   "title_en": "GemGrid",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": "Elavina",
   "description": "Shows your faceted gems as a grid of pictures, by colour, cut and size, at the Jewellery Bench, in the gem case, at auctions and for commissions",
   "settings": ["settings.txt"]

@@ -1,6 +1,7 @@
 -- GemGrid on its own: the grid, menus, picking, dragging, new cuts, the inventory
 -- mods: GemGrid
----- test
+---- test: a session at the bench and in the inventory
+expect_log('no picture of the cut Ghost') -- one gem in the stand-in has no shape
 MOD=nil
 local I='GUID_44_CF0465C64EEA089B43C7A499DA43F817'; local D='Details_16_08FF735E42DE547762A391ADC75E158A'
 local win0=widget('VerticalBox'); bench.Window_ItemList=win0; win0:AddChildToVerticalBox(left); win0.parent=ec

@@ -5,7 +5,8 @@ LANG='zh'
 for _,g in ipairs(GEMS) do g.keep=g.full; end
 methods()
 for i,g in ipairs(GEMS) do g.full='极佳 矿'..i..' 切法' end
----- test
+---- test: paste stones and pictures
+expect_log('no picture of the cut') -- one gem in the stand-in has no shape
 local D='Details_16_08FF735E42DE547762A391ADC75E158A'; local I='GUID_44_CF0465C64EEA089B43C7A499DA43F817'
 local win0=widget('VerticalBox'); bench.Window_ItemList=win0; win0:AddChildToVerticalBox(left); win0.parent=ec
 phan=widget('SizeBox'); phan.vis=1; bench.SizeBox_CompPhantom=phan; bench.GemSortControls_0=widget('SizeBox'); pawn.CurrentJewelryCompPhantom=null; bench.DockedGemGuids={}; bench.SelectedGemGuid={A=0,B=0,C=0,D=0}

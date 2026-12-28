@@ -1,4 +1,4 @@
--- GemGrid 1.0.2 by Elavina, for Abyssal Lapidary 1.0.7, UE4SS 4.0.0
+-- GemGrid 1.0.3 by Elavina, for Abyssal Lapidary 1.0.7, UE4SS 4.0.0
 -- Jewellery Bench, gem case, inventory and auction: shows the faceted gems as a grid of pictures in their true base colour, instead of the text list.
 --   * The game's own list stays underneath and is one click away ("Game's list").
 --   * Clicking a tile runs the same game function as clicking that gem's row, resting on it shows the game's own preview.
@@ -9,7 +9,7 @@
 -- Panel helpers (construct, paint, layer, click flags) are adapted from FacetPlanner, abyssal-lapidary-mods,
 -- MIT License, Copyright (c) 2026 abyssal-lapidary-mods contributors. See LICENSE.txt.
 
-local VERSION = "1.0.2"
+local VERSION = "1.0.3"
 local TAG = "[GemGrid] "
 local SMALL = 12 -- grams: "Small only" shows gems lighter than this
 local HEIGHT = 590
@@ -17,6 +17,7 @@ local HEIGHT = 590
 local PLACES = {
   bench = { x = 40, y = 372, min = 4, max = 18, open = "open", cols = "cols", button = { 436, 382, 96, 30 } },
   inventory = { x = 126, y = 338, min = 4, max = 6, open = "invopen", cols = "invcols", button = { 646, 366, 84, 28 } } }
+local SHAPE_PATIENCE = 120 -- frames: how long to wait for the shapes of the gems, before showing them without
 local GEMS = 3 -- the game's number for faceted gems on the inventory page
 local TILE_W, TILE_H, GAP = 92, 100, 5
 local HOLD_COLS = 5 -- while carrying a gem: as wide as the game's own list
@@ -31,13 +32,20 @@ local FRAME = "/Game/AGCMC/UIMisc/WBPs/WBP_GCMCBorder.WBP_GCMCBorder_C"
 local FONTS = "/Game/AGCMC/UIMisc/Fonts/SourceHanSerifSC-"
 local BENCH = "BP_AdornmentWorkbench_C" -- what the player controls at the Jewellery Bench
 local FOLDER = (debug.getinfo(1, "S").source:gsub("^@", "")):match("^(.*)[\\/][Ss]cripts[\\/]") or "ue4ss/Mods/GemGrid"
+local PICTURES = FOLDER .. "/icons/" -- for the engine, which takes this path as it is
+-- UE4SS gives the path in UTF-8, but Lua opens files in the letters of the player's Windows: with Steam in a folder such as D:\游戏 it
+-- finds nothing. The game runs in the folder of its exe, and the rest of the way from there has plain letters only.
+do
+  local here = io.open(FOLDER .. "/Scripts/main.lua", "r")
+  if here then here:close() else FOLDER = FOLDER:match("^.*[\\/][Ww]in64[\\/](.*)$") or FOLDER end
+end
 
 ---------------------------------------------------------------- basics
 
 local reported = {}
 local function log(s) print(TAG .. tostring(s) .. "\n") end
 local function once(s) s = tostring(s); if not reported[s] then reported[s] = true; log(s) end end
--- Calling a method on a null object crashes the game and pcall does not help, so this comes before every call.
+-- Calling a method on an object that the game has destroyed crashes the game, and pcall does not help. So this comes before every call.
 local function alive(o) return type(o) == "userdata" and o:IsValid() end
 local function find(path) local o = StaticFindObject(path); if alive(o) then return o end error("not loaded: " .. path, 0) end
 local function try(what, fn, ...)
@@ -326,11 +334,27 @@ local function clicks()
 end
 
 -- Pictures of this mod, loaded when first needed. An invisible Image on the panel keeps each one from being thrown away.
+local DEFAULT_PICTURE = "round"
+-- "pear-side-lines" > "pear", "-side-lines"
+local function splitPicture(name)
+  for _, part in ipairs({ "-side-lines", "-side", "-lines" }) do
+    if name:sub(-#part) == part then return name:sub(1, -#part - 1), part end
+  end
+  return name, ""
+end
 local function picture(name)
   local t = S.pictures[name]
   if alive(t) then return t end
-  t = find("/Script/Engine.Default__KismetRenderingLibrary"):ImportFileAsTexture2D(S.pc, FOLDER .. "/icons/" .. name .. ".png")
-  if not alive(t) then error("picture cannot be read: " .. name, 0) end
+  t = find("/Script/Engine.Default__KismetRenderingLibrary"):ImportFileAsTexture2D(S.pc, PICTURES .. name .. ".png")
+  if not alive(t) then
+    local cut, part = splitPicture(name)
+    if cut == DEFAULT_PICTURE or cut:find("^ui%-") then error("picture cannot be read: " .. name, 0) end
+    once("picture cannot be read: " .. name .. ". A round one is shown instead.")
+    os.remove(FOLDER .. "/icons/" .. cut .. ".txt") -- one that this mod drew itself is drawn anew next time; the others have no such file
+    t = picture(DEFAULT_PICTURE .. part)
+    S.pictures[name] = t
+    return t
+  end
   local keep = construct("Image", S.flags)
   keep:SetBrushFromTexture(t, false)
   at(S.stock, keep, 0, 0, 1, 1)
@@ -814,6 +838,7 @@ local function buildPanel(canvas)
   slot:SetAutoSize(true); slot:SetPosition({ X = S.at.x * S.k, Y = S.at.y * S.k })
   if math.abs(S.k - 1) > .02 then size:SetRenderTransformPivot({ X = 0, Y = 0 }); size:SetRenderScale({ X = S.k, Y = S.k }) end
   local bronze = rgba(.42, .27, .16)
+  local _
   _, S.lineTop = plain(page, "ui-line", 0, 0, 10, 2, bronze)
   _, S.lineBottom = plain(page, "ui-line", 0, 0, 10, 2, bronze)
   _, S.diamond = plain(page, "ui-diamond", 0, 0, 18, 18, bronze)
@@ -984,7 +1009,7 @@ local function open(pc, kind, owner, win)
   local at_ = PLACES[kind]
   births = births + 1
   S = { born = births, pc = pc, kind = kind, at = at_, bench = findBench, owner = findInventory, prices = true, open = set[at_.open], buttons = {}, pictures = {}, tiles = {}, cuts = {}, heads = {}, ids = {}, used = {}, place = {}, queue = {},
-    seen = {}, said = {}, tints = {}, slow = 0, look = 0, alpha = 1, cols = set[at_.cols], shown = 0, waiting = {} }
+    seen = {}, said = {}, tints = {}, slow = 0, look = 0, alpha = 1, cols = set[at_.cols], shown = 0, waiting = {}, shapeless = 0 }
   local s = S
   s.host, s.canvas = layer(pc, kind == "inventory" and alive(win) and orderOf(win) or 0)
   local lib = find("/Script/UMG.Default__WidgetLayoutLibrary")
@@ -1035,6 +1060,11 @@ local function refresh(bench)
   for i = 1, #items do
     local id = gemId(items[i])
     ids[i] = id
+    local g = known[id]
+    if g then
+      local price = tonumber(items[i][PRICE]) or 0
+      if price ~= g.price then g.price = price; if S.tiles[id] then S.again = true end end -- the tile shows the old one: build the panel anew
+    end
     if not S.had or not S.had[id] then new = true end
   end
   if new or #ids ~= #S.ids then
@@ -1056,12 +1086,17 @@ local function refresh(bench)
   S.used, S.chosen = used, chosen
   if S.sign ~= sign then S.sign, S.marks, S.dirty = sign, true, true end
 end
+local function findShapes() -- the actor that keeps the shapes of all gems, or nil
+  local o = FindFirstOf("BP_FacetStoneSaveActor_C")
+  if alive(o) then return o end
+end
 -- names, weights and colours of gems not seen before, a few in each frame
 local function learn(bench)
+  local keeper = findShapes()
+  if not keeper and S.shapeless < SHAPE_PATIENCE then S.shapeless = S.shapeless + 1; return end
   local want = {}
   for i = 1, math.min(12, #S.waiting) do want[table.remove(S.waiting)] = true end
-  local lib, items, shapes = find(LIB), bench.SortedItemArray, nil
-  for _, o in ipairs(FindAllOf("BP_FacetStoneSaveActor_C") or {}) do if alive(o) and not o:GetFullName():find("Default__", 1, true) then shapes = o.GemMeshDatas end end
+  local lib, items, shapes = find(LIB), bench.SortedItemArray, keeper and keeper.GemMeshDatas
   for i = 1, #items do
     local id = gemId(items[i])
     if want[id] then known[id] = try("a gem could not be read", describe, lib, S.pc, items[i], id, shapes) or { id = id, full = "Unknown gem", mineral = "Unknown", cut = "Other", q = 1, weight = 1, price = 0, color = { .5, .5, .5 }, family = "White", hue = 0 } end
@@ -1071,11 +1106,10 @@ end
 
 -- The first gem of a cut that has no picture: its shape is copied at once, and drawn from over the next frames.
 local function study(g)
+  local keeper = findShapes()
+  if not keeper then return end -- asked again in a later frame
   local V, T = {}, {}
   local ok, why = pcall(function()
-    local keeper
-    for _, o in ipairs(FindAllOf("BP_FacetStoneSaveActor_C") or {}) do if alive(o) and not o:GetFullName():find("Default__", 1, true) then keeper = o end end
-    if not keeper then error("the gem shapes were not found", 0) end
     local _, owner = findPlace()
     local items = owner.SortedItemArray
     for i = 1, #items do
@@ -1096,15 +1130,22 @@ local function study(g)
     local long = drawer.draw(V, T, FOLDER .. "/icons/" .. name) / math.max(g.weight, .01) ^ (1 / 3)
     local f = io.open(FOLDER .. "/icons/" .. name .. ".txt", "w")
     if not f then error("cannot write", 0) end
-    f:write(string.format("%.3f", long), "\n", g.cut, "\n"); f:close()
+    local ok = f:write(string.format("%.3f", long), "\n", g.cut, "\n")
+    if not (f:close() and ok) then os.remove(FOLDER .. "/icons/" .. name .. ".txt"); error("cannot write", 0) end
   end) }
+end
+-- takes the tile out of the list of cuts, so that it is built with the new picture
+local function forgetCut(key)
+  for cut, tile in pairs(S.cuts) do
+    if (cutKey[cut] or cut) == key then tile.w:RemoveFromParent(); S.cuts[cut] = nil; S.dirty = true end
+  end
 end
 local function studyOn()
   local stop = os.clock() + .004
   while studying and os.clock() < stop do
     local ok, why = coroutine.resume(studying.job)
     if not ok then failed[studying.cut] = true; log("no picture of the cut " .. studying.cut .. ": " .. tostring(why)); studying = nil
-    elseif coroutine.status(studying.job) == "dead" then log("drew a picture of the cut " .. studying.cut); studying = nil end
+    elseif coroutine.status(studying.job) == "dead" then log("drew a picture of the cut " .. studying.cut); forgetCut(studying.cut); studying = nil end
   end
 end
 
@@ -1129,6 +1170,7 @@ local function tick()
     local pc = FindFirstOf("BP_GCMCPlayerController_C")
     if not alive(pc) then return end
     pc_, nextPc = pc, 0
+    if S then S.pc = pc end
   end
   if S then
     for _, b in ipairs(clicks()) do
@@ -1190,7 +1232,10 @@ local function tick()
 end
 
 loadSettings()
-RegisterLoadMapPreHook(function() S, pc_, broken = nil, nil, nil end) -- everything from the old level is gone
+RegisterLoadMapPreHook(function() -- everything from the old level is gone, and another save may be loaded
+  S, pc_, broken, studying = nil, nil, nil, nil
+  known, failed = {}, {}
+end)
 -- Only one copy runs: should the player have it twice (say from the Workshop and by hand), the last one started does the work.
 local COPY = tostring({}) .. os.clock()
 tell("GemGrid.copy", COPY)

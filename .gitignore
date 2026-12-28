@@ -2,4 +2,6 @@ dist/
 __pycache__/
 mods/*/enabled.txt
 mods/*/settings.txt
+mods/*/lent.txt
+mods/*/icons/cut-*
 steamcmd/

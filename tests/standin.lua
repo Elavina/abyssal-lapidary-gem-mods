@@ -24,6 +24,7 @@ local function widget(n,outer)
   elseif n=='Button' or n=='SizeBox' or n=='Border' then w.SetContent=function(s,c) assert(#s.kids==0,'second content'); return add(s,c) end end
   if n=='SizeBox' then w.SetWidthOverride=function(s,v) s.w=v end; w.SetHeightOverride=function(s,v) s.h=v end end
   if n=='Border' then w.SetPadding=function() end end
+  if n=='ScrollBox' then w.WidgetBarStyle={NormalThumbImage={OutlineSettings={}},HoveredThumbImage={OutlineSettings={}},DraggedThumbImage={OutlineSettings={}}}; w.SetScrollbarThickness=function(_,t) assert(t.X and t.Y) end end
   if n=='Button' then w.IsPressed=function(s) return PRESSED==s end; w.fns={}; w.OnClicked={Add=function(_,o,f) w.fns[#w.fns+1]={o,f} end}; w.SetToolTipText=function() end end
   if n=='TextBlock' then w.SetText=function(s,t) assert(rt(t)=='table' and t.ft,'FText needed'); s.str=t.ft end; w.SetColorAndOpacity=function(s,c) s.col=c.SpecifiedColor end
     w.SetJustification=function(s) s.just=1 end; w.SetTextOverflowPolicy=function() end; w.SetClipping=function() end; w.SetAutoWrapText=function(s) s.wrap=true end end
@@ -100,3 +101,11 @@ local oldNew=StaticConstructObject; function StaticConstructObject(c,o) if c.cn=
 LOG={}; function print(s) LOG[#LOG+1]=s; io.write(s) end
 SHARED={}; ModRef={SetSharedVariable=function(_,k,v) SHARED[k]=v end,GetSharedVariable=function(_,k) return SHARED[k] end}
 function beat() SHARED['MeleeStones.alive']=os.clock() end
+
+-- The mods must not use names that nothing defines, nor make global ones: with WorkshopLoader all mods share one Lua state.
+do
+  local function from_mod() return debug.getinfo(3, 'S').source:find('/Scripts/', 1, true) end
+  setmetatable(_G, {
+    __index = function(_, k) if from_mod() then error('undefined name: ' .. tostring(k), 2) end end,
+    __newindex = function(t, k, v) if from_mod() then error('global name: ' .. tostring(k), 2) end rawset(t, k, v) end })
+end

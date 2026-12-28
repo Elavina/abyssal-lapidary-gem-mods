@@ -28,9 +28,9 @@ local function png(path, n, pixel) -- pixel(i) gives grey and alpha, 0 to 255
   coroutine.yield()
   local f = io.open(path, "wb")
   if not f then error("cannot write " .. path, 0) end
-  f:write("\137PNG\r\n\26\n", chunk("IHDR", string.pack(">I4I4BBBBB", n, n, 8, 6, 0, 0, 0)),
+  local ok = f:write("\137PNG\r\n\26\n", chunk("IHDR", string.pack(">I4I4BBBBB", n, n, 8, 6, 0, 0, 0)),
     chunk("IDAT", "\120\1" .. table.concat(blocks) .. string.pack(">I4", b << 16 | a)), chunk("IEND", ""))
-  f:close()
+  if not (f:close() and ok) then os.remove(path); error("cannot write " .. path .. ", is the disk full?", 0) end
   coroutine.yield()
 end
 

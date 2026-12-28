@@ -1,6 +1,6 @@
 -- The same mod installed twice: only one may show
 -- mods: GemGrid GemGrid
----- test
+---- test: GemGrid
 MOD=nil
 local I='GUID_44_CF0465C64EEA089B43C7A499DA43F817'; local D='Details_16_08FF735E42DE547762A391ADC75E158A'
 local win0=widget('VerticalBox'); bench.Window_ItemList=win0; win0:AddChildToVerticalBox(left); win0.parent=ec
