@@ -1,5 +1,11 @@
 # Changelog
 
+## GemGrid Unreleased
+- The mouse wheel no longer zooms the jewellery while the mouse is on the panel.
+
+## MeleeStones Unreleased
+- The mouse wheel no longer zooms the jewellery while the mouse is on the panel.
+
 ## GemGrid 1.0.3
 - Starts when Steam is in a folder with letters that Windows' own language does not have, such as `D:\游戏`.
 - A picture that cannot be read no longer closes the grid: a round one is shown, and the cut is drawn again next time. A full disk no longer leaves half pictures behind.

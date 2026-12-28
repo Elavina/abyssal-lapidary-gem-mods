@@ -34,3 +34,10 @@ press(label("Game's list")); run(60); assert(label('Gem grid') and label('Paste 
 press(label('Paste stones')); run(12); press(label('Pick up a stone')); run(5); assert(#INV==107); pc.Pawn=null; run(10); assert(#INV==106 and #root().kids==0); pawn.CurrentJewelryCompPhantom=null; pc.Pawn=pawn; run(90); assert(grid() and paste(),'the tab is remembered')
 pc.dead=true; MAPHOOK(); run(5)
 for _,l in ipairs(LOG) do assert(not l:find('ERROR') and not l:find('NULL'),l) end
+
+---- test: the wheel does not zoom the bench while the mouse is on the tab
+with_a_piece()
+run(90); press(label('Paste stones')); run(20)
+assert(not zooms(label('Pick up a stone')), 'the paste stones')
+assert(not zooms(label('Faceted gems')), 'the tabs')
+assert(zooms(beside_the_panel()), 'beside the panel')
