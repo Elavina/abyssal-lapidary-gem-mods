@@ -32,3 +32,9 @@ Worth one experiment first: each cut's asset has a `FacetReferenceMesh`. If its 
 
 ## 6. Speed with very many gems
 `point()` asks every tile whether the mouse is on it, 25 times a second: 10,000 calls a second with 500 gems. Work out the tile from the mouse and the scroll position.
+
+## Found in reviews
+- The tests do not notice when: a panel is wrong on a screen that is not 1080 high (`place`, `pageScale`); `heldSigns` ignores the picture; `findBench` ignores whether the bench is visible; pictures are loaded again each time.
+- The guard on `cutFilter` in `learn` has no test: a filter on "Emerald III" (the game's own name: `Emerald`) has to stay when another cut that is written "Emerald" arrives.
+- A gem without a shape joins the wrong cut when what is written in its name is the game's own name of another cut.
+- Releasing: a backslash in a change note, such as in `D:\游戏`, may be read as an escape in the `.vdf` file. And when SteamCMD cannot load that file, `release.yml` says that the login failed.
