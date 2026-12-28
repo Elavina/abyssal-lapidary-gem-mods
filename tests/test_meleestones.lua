@@ -134,6 +134,17 @@ shapes.SaveMeshData = function() end
 pick_up()
 assert(not HAND and count_shapes() == OWN_SHAPES and #INV == #GEMS)
 
+---- test: an error while the shape is copied leaves no shape behind
+open_panel()
+expect_log("NOT MADE")
+local save = shapes.SaveMeshData
+shapes.SaveMeshData = function(...)
+  save(...)
+  error("broken on purpose")
+end
+pick_up()
+assert(not HAND and count_shapes() == OWN_SHAPES and #INV == #GEMS)
+
 ---- test: a stone in hand is taken back when the player leaves the bench
 open_panel()
 pick_up()

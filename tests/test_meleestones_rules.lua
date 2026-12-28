@@ -133,6 +133,21 @@ run(20)
 assert(lent() == 0 and not mesh_of(stone))
 own_gems_are_untouched()
 
+---- test: the number of a stone is written down before the stone goes into the inventory
+open_panel()
+local put = SUB.PutItemExact
+local listed
+SUB.PutItemExact = function(self, item, ...)
+  local file = io.open(MODS .. "MeleeStones/lent.txt")
+  listed = file and file:read("a"):find(string.format("^%08X", item[ID].A)) ~= nil
+  if file then
+    file:close()
+  end
+  return put(self, item, ...)
+end
+pick_up()
+assert(listed, "should the game crash now, nobody would know whose stone it is")
+
 ---- test: when the inventory keeps a stone, its shape stays too
 open_panel()
 pick_up()
@@ -242,6 +257,27 @@ pick_up()
 pc.dead, bench.dead, pawn.dead, list.dead, SUB.dead = true, true, true, true, true
 MAPHOOK()
 run(60)
+
+---- test: a page that the game has destroyed is not touched any more
+open_panel()
+local function destroy(object)
+  for name, value in pairs(object) do
+    if type(value) == "function" then
+      object[name] = function()
+        error("used after it was destroyed: " .. name)
+      end
+    end
+  end
+  object.IsValid = function()
+    return false
+  end
+end
+local host = HOST
+walk(host.WidgetTree.RootWidget, destroy, 0, 0, true)
+destroy(host)
+host.inview = false
+run(60)
+assert(HOST ~= host and label("Pick up a stone"), "a new window comes")
 
 ---- test: a second copy takes over, and the first gives its stone back
 open_panel()
