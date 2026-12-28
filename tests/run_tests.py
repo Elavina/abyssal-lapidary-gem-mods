@@ -4,7 +4,6 @@
     python tests/run_tests.py gemgrid    only tests with this in their name
 """
 import re
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -12,22 +11,25 @@ from pathlib import Path
 from lupa.lua54 import LuaError, LuaRuntime
 
 TESTS = Path(__file__).resolve().parent
-MODS = TESTS.parent / "mods"
+ROOT = TESTS.parent
+sys.path.insert(0, str(ROOT / "tools"))
+from build import files_of, install  # noqa: E402
 
 
 def check_syntax() -> list[str]:
     compile_ = LuaRuntime().eval("function(s, name) local f, e = load(s, name); return e end")
-    errors = [compile_(p.read_text(encoding="utf-8"), f"@{p.relative_to(MODS)}") for p in sorted(MODS.rglob("*.lua"))]
+    files = {f for mod in (ROOT / "mods").iterdir() for f in files_of(mod.name).values() if f.suffix == ".lua"}
+    errors = [compile_(f.read_text(encoding="utf-8"), f"@{f.relative_to(ROOT).as_posix()}") for f in sorted(files)]
     return [e for e in errors if e]
 
 
-def check_shared() -> list[str]:
-    """Each mod is installed without the other, so both have a copy of these files."""
-    return [
-        f"{name} is not the same in all mods: copy the one you changed to the others"
-        for name in ("game.lua", "panel.lua")
-        if len({p.read_bytes() for p in MODS.glob(f"*/Scripts/{name}")}) != 1
-    ]
+def name_sources(error: str) -> str:
+    """Names the files here instead of their copies in the temporary folder."""
+    def source(m: re.Match) -> str:
+        place = Path(m[1])
+        return files_of(place.parts[0]).get(place, ROOT / place).relative_to(ROOT).as_posix()
+
+    return re.sub(r"\S*?(\w+/Scripts/\w+\.lua)", source, error)
 
 
 def sections(text: str) -> list[tuple[str, str, int]]:
@@ -46,9 +48,8 @@ def sections(text: str) -> list[tuple[str, str, int]]:
 def run(test: Path, mods: list[str], before: str, shared: tuple[str, int], body: tuple[str, int]) -> str | None:
     """Runs one test in a game of its own. Returns what went wrong, or None."""
     with tempfile.TemporaryDirectory() as folder:
-        # a copy, as the mods write their settings and new pictures beside themselves
         for name in set(mods):
-            shutil.copytree(MODS / name, Path(folder) / name)
+            install(name, Path(folder))
         # (name in messages, first line there, code)
         parts = [
             ("setup", 1, f"MODS = [[{Path(folder).as_posix()}/]]; FIXTURES = [[{(TESTS / 'fixtures').as_posix()}/]]"),
@@ -83,7 +84,7 @@ def run(test: Path, mods: list[str], before: str, shared: tuple[str, int], body:
         start, name, first = max(p for p in places if p[0] <= int(m[1]))
         return f"{name}:{int(m[1]) - start + first}:"
 
-    return re.sub(r"\btest:(\d+):", line, str(error))
+    return name_sources(re.sub(r"\btest:(\d+):", line, str(error)))
 
 
 def main() -> int:
@@ -91,9 +92,6 @@ def main() -> int:
     failed = 0
     for error in check_syntax():
         print("SYNTAX", error)
-        failed += 1
-    for error in check_shared():
-        print("FAILED", error)
         failed += 1
     for test in sorted(TESTS.glob("test_*.lua")):
         if wanted not in test.name:

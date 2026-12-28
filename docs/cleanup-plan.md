@@ -3,12 +3,12 @@
 From a full review of the code on 28 December 2026. The bugs it found are fixed in GemGrid 1.0.3 and MeleeStones 1.0.2. What is left is mostly structure: the code grew over many quick versions, and it shows. Each step below can be released on its own.
 
 Limits that any change has to respect:
-- `mods/` is exactly what gets installed, and each mod is installed without the other.
+- Each mod is installed without the other. `tools/build.py` puts the files of `shared/` into both.
 - Some players run the mods through WorkshopLoader, which loads every `Scripts/main.lua` into one shared Lua state. So: no global names, and no `require`. Load other files with `dofile(FOLDER .. "/Scripts/name.lua")`, each returning a table or function.
 - Lua allows 200 local names at the top of a file. GemGrid is at about 125.
 
 ## 2. Share the common parts: what is left
-`game.lua` and `panel.lua` hold what both mods have in common. Left as it was:
+`shared/game.lua` and `shared/panel.lua` hold what both mods have in common. Left as it was:
 - What becomes of the thing in hand: only the signs of it are shared (`heldSigns`). `hold` in GemGrid decides how wide the panel is, `watch` in MeleeStones whether a stone was placed; one function for both would not be simpler.
 - White is the last colour in GemGrid and the first in MeleeStones: for the owner to decide.
 - MeleeStones' `stock` still goes by the English name of a gem when its shape does not say which cut it is.
