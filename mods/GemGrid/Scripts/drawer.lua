@@ -31,6 +31,15 @@ local function png(n, pixel) -- pixel(i) gives grey and alpha, 0 to 255
 end
 
 ---------------------------------------------------------------- the shape
+-- Are the upper and the lower half alike? The two halves of the game's ovals differ by up to 1.5 % of the length.
+local function mirrored(P, long)
+  for _, p in ipairs(P) do
+    local found = false
+    for _, q in ipairs(P) do found = found or (p[1] - q[1]) ^ 2 + (p[2] + q[2]) ^ 2 + (p[3] - q[3]) ^ 2 < (.04 * long) ^ 2 end
+    if not found then return false end
+  end
+  return true
+end
 -- V: { {x,y,z}, ... }, T: { corner numbers from 0, three for each triangle }. Corners at the same place become one.
 local function facets(V, T)
   local lo, hi = { 1e9, 1e9, 1e9 }, { -1e9, -1e9, -1e9 }
@@ -39,15 +48,15 @@ local function facets(V, T)
   for k = 1, 3 do long = max(long, size[k]) end
   if long <= 0 then error("the shape is empty", 0) end
   local P, at, ix = {}, {}, {}
-  -- the game's shapes point down and some lie on their side: turned so that they point up
-  local lying = size[1] > size[2] * 1.3
+  -- the game's shapes point down: turned so that they point up
   for i, v in ipairs(V) do
     local x, y, z = -(v[1] - (lo[1] + hi[1]) / 2), -(v[2] - (lo[2] + hi[2]) / 2), v[3] - (lo[3] + hi[3]) / 2
-    if lying then x, y = -y, x end
     local key = floor(x / long * 400 + .5) .. "," .. floor(y / long * 400 + .5) .. "," .. floor(z / long * 400 + .5)
     if not at[key] then P[#P + 1] = { x, y, z }; at[key] = #P end
     ix[i] = at[key]
   end
+  -- ovals and emeralds that lie on their side are set upright, but not a crown, which is wide and has a top
+  if size[1] > size[2] * 1.3 and mirrored(P, long) then for _, p in ipairs(P) do p[1], p[2] = -p[2], p[1] end end
   local F, volume = {}, 0
   for i = 1, #T - 2, 3 do
     local a, b, c = ix[T[i] + 1], ix[T[i + 1] + 1], ix[T[i + 2] + 1]
