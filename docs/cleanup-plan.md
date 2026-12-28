@@ -10,13 +10,11 @@ Limits that any change has to respect:
 ## 2. Share the common parts: what is left
 `shared/game.lua` and `shared/panel.lua` hold what both mods have in common. Left as it was:
 - The long functions (`layout`, `make`, `buildPanel`, `tick`): each does its steps one after the other, and splitting them would risk more than it gives. Long lines stay too.
+- `point()` asks every tile whether the mouse is on it. Measured in the game with 129 gems: 0.3 ms, 23 times a second. Only worth a change if somebody with thousands of gems notices it.
 - What becomes of the thing in hand: only the signs of it are shared (`heldSigns`). `hold` in GemGrid decides how wide the panel is, `watch` in MeleeStones whether a stone was placed; one function for both would not be simpler.
 - White is the last colour in GemGrid and the first in MeleeStones: for the owner to decide.
 - MeleeStones' `stock` still goes by the English name of a gem when its shape does not say which cut it is.
 - Loading and saving `settings.txt` is nearly the same in both, but which values are allowed is each mod's own.
-
-## 6. Speed with very many gems
-`point()` asks every tile whether the mouse is on it, 25 times a second: 10,000 calls a second with 500 gems. Work out the tile from the mouse and the scroll position.
 
 ## Found in reviews
 - The tests do not notice when: a panel is wrong on a screen that is not 1080 high (`place`, `pageScale`); `heldSigns` ignores the picture; `findBench` ignores whether the bench is visible; pictures are loaded again each time.
