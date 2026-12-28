@@ -112,7 +112,7 @@ return function(game, workbench, inventory)
   end
 
   -- Writes the stone's number into `stone` as soon as something of it may be left in the game.
-  local function make(stone, bench, pawn, wish)
+  local function makeAndHandOver(stone, bench, pawn, wish)
     local grams = math.min(wish.grams, MAX_GRAMS)
     local source = workbench.itemOf(bench, wish.model.id)
     if not source then
@@ -164,12 +164,12 @@ return function(game, workbench, inventory)
     end
   end
 
-  -- Makes a stone and puts it into the player's hand.
+  -- Makes a stone, lends it to the inventory and puts it into the player's hand.
   --   wish: { model = the gem to copy, mineral = one of the stock's, grams, cutName }
   -- Returns { id, guid }, or nothing if it did not work: then nothing of it is left.
-  function M.make(bench, pawn, wish)
+  function M.giveStone(bench, pawn, wish)
     local stone = {}
-    local ok, why = pcall(make, stone, bench, pawn, wish)
+    local ok, why = pcall(makeAndHandOver, stone, bench, pawn, wish)
     if ok then
       M.step = ""
       return stone

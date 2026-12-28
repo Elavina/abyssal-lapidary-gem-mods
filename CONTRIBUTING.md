@@ -17,7 +17,7 @@ An installed mod has all its code in its `Scripts` folder. In both mods, `main.l
 |---|---|
 | `game.lua` | Names and lookups in the game, safe calls, the log, shared variables |
 | `panel.lua` | The widgets |
-| `panel_look.lua` | Colours, sizes, and UMG's numbers. `panel.lua` loads it |
+| `panel_look.lua` | Colours, sizes, and UMG's numbers, for `panel.lua` |
 
 MeleeStones, each file using only those above it:
 
@@ -68,7 +68,7 @@ return function(game, settings)
 end
 ```
 
-- `main.lua` loads the files with `dofile` and hands each one those it needs. There is no `require` and there are no global names: WorkshopLoader, which some players use, runs all mods in one Lua state. A file with nothing but values, such as `panel_look.lua`, returns its table at once.
+- `main.lua` loads the files with `dofile` and hands each one those it needs. There is no `require` and there are no global names: WorkshopLoader, which some players use, runs all mods in one Lua state. Only `shape.lua` and `png.lua` in GemGrid, which need nothing from the mod, return their table directly.
 - What changes while the mod runs belongs to one file. In MeleeStones others read it there (`hand.stone`, `window.panel`), and leave changes to the functions of that file. The exceptions are the settings and `hand.note`, which `window.lua` sets when a button is clicked. In GemGrid nearly everything is about the open panel, so its state is one table, `panel`, which is passed to every function that needs it.
 - About 200 lines are a sign that a file does too much. It is a rule of thumb: 250 lines about one thing are fine.
 - [StyLua](https://github.com/JohnnyMorganz/StyLua) does the formatting, by the rules in `stylua.toml`: `stylua mods shared tests`. It leaves comments alone; keep them within 120 characters.

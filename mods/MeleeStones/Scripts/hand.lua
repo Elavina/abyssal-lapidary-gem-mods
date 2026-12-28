@@ -58,7 +58,7 @@ return function(game, settings, workbench, inventory, stock, maker)
       grams = settings.SIZES[settings.size],
       cutName = settings.CUTS[settings.cut].name,
     }
-    local stone = maker.make(bench, pawn, wish)
+    local stone = maker.giveStone(bench, pawn, wish)
     if not stone then
       M.note = "That did not work, and nothing was changed. Details are in the log."
       return

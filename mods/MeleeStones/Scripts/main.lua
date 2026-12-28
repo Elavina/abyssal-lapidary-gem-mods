@@ -52,11 +52,11 @@ local maker = part("maker", game, workbench, inventory)
 local hand = part("hand", game, settings, workbench, inventory, stock, maker)
 
 local window -- the widgets ask it for the open panel
-local widgets = part("panel", game, PICTURES, function()
+local ui = part("panel", part("panel_look"), game, PICTURES, function()
   return window.panel
 end)
-local layout = part("layout", widgets, settings, stock)
-window = part("window", game, settings, workbench, inventory, stock, hand, widgets, layout)
+local layout = part("layout", ui, settings, stock)
+window = part("window", game, settings, workbench, inventory, stock, hand, ui, layout)
 
 ---------------------------------------------------------------- every frame
 

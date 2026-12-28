@@ -4,15 +4,18 @@
 -- MIT License, Copyright (c) 2026 abyssal-lapidary-mods contributors. See LICENSE.txt.
 --
 -- Loaded with dofile, it returns a function that takes
+--   look      what panel_look.lua returned
 --   game      what game.lua returned
 --   PICTURES  the folder of the mod's pictures, for the engine
 --   state     a function that returns the open panel, a table of the mod's own. It needs pc, the player's controller,
---             and empty tables: buttons, pictures, seen, said, tints. openLayer adds host, canvas, flags and stock
+--             and empty tables: buttons, pictures, seen, said, tints. openLayer adds the rest
 --   instead   optional: the name of the picture to show when this one cannot be read, or nil for an error
-local FOLDER = debug.getinfo(1, "S").source:match("^@(.*)panel%.lua$")
+return function(look, game, PICTURES, state, instead)
+  local M = {}
+  for name, value in pairs(look) do -- whoever has the widgets also has their colours and numbers
+    M[name] = value
+  end
 
-return function(game, PICTURES, state, instead)
-  local M = dofile(FOLDER .. "panel_look.lua") -- the widgets below join its colours and numbers
   local alive, find = game.alive, game.find
   local FRAME = "/Game/AGCMC/UIMisc/WBPs/WBP_GCMCBorder.WBP_GCMCBorder_C"
   local FONTS = "/Game/AGCMC/UIMisc/Fonts/SourceHanSerifSC-"
@@ -138,9 +141,9 @@ return function(game, PICTURES, state, instead)
     panel.flags = M.construct("VerticalBox", panel.canvas)
     panel.flags:SetVisibility(M.COLLAPSED)
     panel.canvas:AddChildToCanvas(panel.flags)
-    panel.stock = M.construct("CanvasPanel", panel.canvas)
-    panel.stock:SetVisibility(M.COLLAPSED)
-    panel.canvas:AddChildToCanvas(panel.stock)
+    panel.textures = M.construct("CanvasPanel", panel.canvas)
+    panel.textures:SetVisibility(M.COLLAPSED)
+    panel.canvas:AddChildToCanvas(panel.textures)
   end
 
   -- a page inside this button that keeps the mouse wheel from the bench: set to Always, the ScrollBox does so even with
@@ -181,7 +184,7 @@ return function(game, PICTURES, state, instead)
     end
   end
 
-  ---------------------------------------------------------------- changes to what is shown, only when it is something new
+  ---------------------------------------------------------------- changing what is shown, only when it is something new
 
   function M.show(widget, on, how)
     local seen = state().seen
@@ -267,7 +270,7 @@ return function(game, PICTURES, state, instead)
     if alive(texture) then
       local keep = M.construct("Image", panel.flags)
       keep:SetBrushFromTexture(texture, false)
-      M.at(panel.stock, keep, 0, 0, 1, 1)
+      M.at(panel.textures, keep, 0, 0, 1, 1)
     else
       local other = instead and instead(name)
       if not other then

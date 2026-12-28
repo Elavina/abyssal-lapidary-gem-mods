@@ -47,7 +47,7 @@ local state = part("state")(settings)
 local gems = part("gems")(game)
 local drawer = part("drawer")(part("png"), part("shape"))
 local pictures = part("pictures")(game, FOLDER, ENGINE_PICTURES, drawer, gems)
-local ui = part("panel")(game, ENGINE_PICTURES, function()
+local ui = part("panel")(part("panel_look")(), game, ENGINE_PICTURES, function()
   return panel
 end, pictures.insteadOf)
 local pages = part("pages")(game)
