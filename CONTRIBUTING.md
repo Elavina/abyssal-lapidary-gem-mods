@@ -60,22 +60,24 @@ If a run fails, choose "Re-run failed jobs" once the cause is fixed. If somethin
 
 SteamCMD logs in with a saved session and not with a password. The session has to come from the account that owns the Workshop items. Anyone who has it can use that account, so it goes straight into GitHub, never into a chat or into this folder.
 
-Make it on Linux or in WSL, as the workflow runs on Linux. In bash:
+Make it in WSL, as the workflow runs on Linux. `gh.exe` is the `gh` that is installed in Windows; on a real Linux, write `gh`. First log in, with your account name for `ACCOUNT`:
 
 ```
 sudo apt-get install lib32gcc-s1 curl
-REPO=Elavina/abyssal-lapidary-gem-mods
 STEAM=$(mktemp -d)
 curl -fsSL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar -xz -C "$STEAM"
 
 HOME=$STEAM "$STEAM/steamcmd.sh" +login ACCOUNT +quit    # asks for the password and Steam Guard
 HOME=$STEAM "$STEAM/steamcmd.sh" +login ACCOUNT +quit    # must say "Logging in using cached credentials" and ask nothing
+```
 
-gh secret set STEAM_USERNAME --env steam -R $REPO        # asks for the value: the account name, not the email address
-base64 -w0 "$STEAM/Steam/config/config.vdf" | gh secret set STEAM_CONFIG_VDF --env steam -R $REPO
+Only when the second login worked, store the session, in the same terminal. The folder is deleted once GitHub has it:
+
+```
+REPO=Elavina/abyssal-lapidary-gem-mods
+gh.exe secret set STEAM_USERNAME --env steam -R $REPO --body ACCOUNT &&
+base64 -w0 "$STEAM/Steam/config/config.vdf" | gh.exe secret set STEAM_CONFIG_VDF --env steam -R $REPO &&
 rm -rf "$STEAM"
 ```
 
-In WSL, `gh.exe` runs the `gh` that is installed in Windows.
-
-When a run says that SteamCMD could not log in, do the same again (`STEAM_USERNAME` can stay) and re-run it. Steam does not say how long a session lasts; reports say about 200 days. Changing the password ends it, and so does "Deauthorize all devices" in Steam's settings, which is also what to do if the secret may have leaked.
+When a run says that SteamCMD could not log in, do the same again and re-run it. Steam does not say how long a session lasts; reports say about 200 days. Changing the password ends it, and so does "Deauthorize all devices" in Steam's settings, which is also what to do if the secret may have leaked.
