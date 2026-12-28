@@ -17,7 +17,8 @@ The files in `shared/` hold what both mods have in common. These parts look as i
 
 ## Still to be done, or to be tried
 - The tests do not notice when: a panel is wrong on a screen that is not 1080 high (`place`, `pageScale`); `heldSigns` ignores the picture; `findBench` ignores whether the bench is visible; pictures are loaded again each time.
-- The guard on the filter by cut in GemGrid's `listing.lua` has no test: a filter on "Emerald III" (the game's own name: `Emerald`) has to stay when another cut that is written "Emerald" arrives.
+- Nor do they notice when: closing GemGrid's panel leaves the game's preview moved aside or open; MeleeStones' `sweep` no longer checks that a stone is paste; what is known of the inventory is kept over a level change.
+- The guard on the filter by cut in GemGrid (`currentCut` in `gems.lua`) has no test: a filter on "Emerald III" (the game's own name: `Emerald`) has to stay when another cut that is written "Emerald" arrives.
 - A gem without a shape joins the wrong cut when what is written in its name is the game's own name of another cut.
 - Drawing pauses after a number of facets, whatever their size: cuts with few large ones (PointCut, French, TableCut) take 5 to 7 ms in one step.
 - The game's preview may blink when the tile under the mouse is swapped for one with its picture.
