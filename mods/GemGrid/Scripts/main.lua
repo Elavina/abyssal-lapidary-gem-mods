@@ -178,7 +178,7 @@ end
 
 ---------------------------------------------------------------- widgets
 
-local S -- everything about the open panel
+local S -- everything about the open panel; S.hand is what the player carries
 
 -- "cut-Pear-side-lines" > "cut-Pear", "-side-lines"
 local function splitPicture(name)
@@ -490,9 +490,10 @@ function act.pick(b)
   local r = resolve(b.id)
   if not r then S.note = "Could not pick this one here. Please use the game's list."; return end
   log("picked " .. known[b.id].full .. ", row " .. r.index)
-  if not S.carry then S.idle = heldSigns(r.bench) end -- signs that are there without a gem in hand say nothing
+  local hand = S.hand
+  if not hand.carry then hand.idle = heldSigns(r.bench) end -- signs that are there without a gem in hand say nothing
   r.bench:OnCompItemClick_Event(r.comp, r.index, r.variant, r.item)
-  S.held, S.heldAt, S.felt, S.stuck = b.id, os.clock(), nil, false
+  hand.held, hand.heldAt, hand.felt, hand.stuck = b.id, os.clock(), nil, false
   S.slow = 0
 end
 function act.chooseCut(b) cutFilter, choosing, S.dirty, S.top = b.cut, false, true, true end
@@ -745,35 +746,35 @@ end
 -- the piece that follows the mouse, and a picture of it while it is not over the jewellery. Between two stones that are placed one after
 -- the other the hand is empty for a moment: only after a while of that the panel comes back.
 local function hold(bench, now)
-  local signs = heldSigns(bench)
-  local idle = S.idle or {}
+  local hand, signs = S.hand, heldSigns(bench)
+  local idle = hand.idle or {}
   local any = signs.piece and not idle.piece or signs.picture and not idle.picture
-  if not signs.piece and not signs.picture then S.stuck = false end
+  if not signs.piece and not signs.picture then hand.stuck = false end
   local want = game.present("MeleeStones") and game.ask("MeleeStones.busy") == true
-  if S.held then
-    if S.used[S.held] then log("placed"); S.held, S.stuck = nil, true
-    elseif any then S.felt = true; want = true
-    elseif now - S.heldAt < PICKUP_TIME or not S.felt and S.chosen == S.held then want = true
-    else log("put down" .. (S.felt and "" or " (never seen in hand)")); S.held = nil end
-  elseif any and S.stuck == false then
-    S.others = (S.others or 0) + 1
-    if S.others > 1 then want = true end
+  if hand.held then
+    if S.used[hand.held] then log("placed"); hand.held, hand.stuck = nil, true
+    elseif any then hand.felt = true; want = true
+    elseif now - hand.heldAt < PICKUP_TIME or not hand.felt and S.chosen == hand.held then want = true
+    else log("put down" .. (hand.felt and "" or " (never seen in hand)")); hand.held = nil end
+  elseif any and hand.stuck == false then
+    hand.others = (hand.others or 0) + 1
+    if hand.others > 1 then want = true end
   end
-  if not any then S.others = 0 end
+  if not any then hand.others = 0 end
   if want then
-    S.quiet = nil
-    if not S.carry then
-      S.carry = true
+    hand.quiet = nil
+    if not hand.carry then
+      hand.carry = true
       if set.cols > HOLD_COLS then
         S.slim, S.keep = true, S.scroll:GetScrollOffset()
         fit(HOLD_COLS)
-        if S.held then S.follow = S.held else scrollTo(0) end -- keep the picked gem in view
+        if hand.held then S.follow = hand.held else scrollTo(0) end -- keep the picked gem in view
       end
     end
-  elseif S.carry then
-    S.quiet = S.quiet or now
-    if now - S.quiet > HAND_PATIENCE then
-      S.carry, S.idle = nil, nil
+  elseif hand.carry then
+    hand.quiet = hand.quiet or now
+    if now - hand.quiet > HAND_PATIENCE then
+      hand.carry, hand.idle = nil, nil
       if S.slim then S.slim = nil; fit(set.cols); scrollTo(S.keep or 0) end
     end
   end
@@ -781,7 +782,7 @@ end
 -- see-through while something is carried and the mouse is somewhere else
 local function fade()
   local over = S.back:IsHovered() or S.dragging or S.docked and game.ask("MeleeStones.hover") == true
-  local want = S.carry and not over and HOLD_ALPHA or 1
+  local want = S.hand.carry and not over and HOLD_ALPHA or 1
   if S.alpha ~= want then
     S.alpha = want < S.alpha and math.max(want, S.alpha - FADE_OUT) or math.min(want, S.alpha + FADE_IN)
     S.panel:SetRenderOpacity(S.alpha)
@@ -815,7 +816,7 @@ local function open(pc, kind, owner, win)
   local at_ = PLACES[kind]
   births = births + 1
   S = { born = births, pc = pc, kind = kind, at = at_, bench = findBench, owner = findInventory, prices = true, open = set[at_.open], buttons = {}, pictures = {}, tiles = {}, cuts = {}, heads = {}, ids = {}, used = {}, place = {}, queue = {},
-    seen = {}, said = {}, tints = {}, slow = 0, look = 0, alpha = 1, cols = set[at_.cols], shown = 0, waiting = {}, shapeless = 0 }
+    seen = {}, said = {}, tints = {}, hand = {}, slow = 0, look = 0, alpha = 1, cols = set[at_.cols], shown = 0, waiting = {}, shapeless = 0 }
   local s = S
   ui.openLayer(kind == "inventory" and alive(win) and orderOf(win) or 0)
   local size, scale
@@ -1030,7 +1031,7 @@ local function tick()
     if not kind then return end
     if not S then open(pc_, kind, bench, win) end
     S.look = now + EVERY.place
-    if S.open and (now >= S.slow or S.carry) then S.slow = now + EVERY.list; refresh(bench) end
+    if S.open and (now >= S.slow or S.hand.carry) then S.slow = now + EVERY.list; refresh(bench) end
     if S.open and S.ready then
       if kind == "bench" then hold(bench, now) end
       if S.refit then S.refit = nil; if not S.slim then fit(set[S.at.cols]); if kind == "bench" then makeRoom(bench) end end end
