@@ -78,6 +78,7 @@ local pictures = dofile(FOLDER .. "/Scripts/pictures.lua")(game, FOLDER, PICTURE
 
 local S -- everything about the open panel; S.hand is what the player carries
 
+local pages = dofile(FOLDER .. "/Scripts/pages.lua")(game)
 local ui = dofile(FOLDER .. "/Scripts/panel.lua")(game, PICTURES, function()
   return S
 end, pictures.insteadOf)
@@ -596,14 +597,11 @@ local function hover(id)
 end
 
 local pc_, nextPc = nil, 0
-local function heldSigns(bench)
-  return game.heldSigns(bench, alive(pc_) and pc_.Pawn)
-end
 
 -- Inventory page: the same call that a click on the gem's row makes. It only selects the gem; selling or registering it is still up to
 -- the game's own button.
 local function pickInventory(id)
-  local page = S.owner()
+  local page = pages.findInventory(pc_)
   if not page then
     return
   end
@@ -643,7 +641,7 @@ function act.pick(b)
   log("picked " .. gems.get(b.id).fullName .. ", row " .. r.index)
   local hand = S.hand
   if not hand.carry then
-    hand.idle = heldSigns(r.bench)
+    hand.idle = pages.heldSigns(r.bench, pc_)
   end -- signs that are there without a gem in hand say nothing
   r.bench:OnCompItemClick_Event(r.comp, r.index, r.variant, r.item)
   hand.held, hand.heldAt, hand.felt, hand.stuck = b.id, os.clock(), nil, false
@@ -694,115 +692,12 @@ function act.open(on)
 end
 
 -- The preview window of the game lies under a wide panel, so it moves to the right for as long as the panel is open.
--- What is moved: the outermost part that holds the preview picture, but not the gem list.
-local function previewWindow(bench)
-  local render, list = bench.GemPreviewRender_0, bench.ListView_Gems_0
-  if not alive(render) or not alive(list) then
-    return
-  end
-  local above = {}
-  local w = list
-  for _ = 1, game.DEEPEST do
-    w = w:GetParent()
-    if not alive(w) then
-      break
-    end
-    above[w:GetAddress()] = true
-  end
-  local part = render
-  for _ = 1, game.DEEPEST do
-    local up = part:GetParent()
-    if not alive(up) or above[up:GetAddress()] or game.className(up) == "CanvasPanel" then
-      return part
-    end
-    part = up
-  end
-end
-local function shift(bench, by)
-  try("moving the preview", function()
-    local w = previewWindow(bench)
-    if alive(w) then
-      w:SetRenderTranslation({ X = by, Y = 0 })
-      once("preview window: " .. game.className(w) .. " " .. w:GetFName():ToString())
-    end
-  end)
-end
-
 local function makeRoom(bench)
-  shift(bench, S.at.x + S.full > PREVIEW_X and PREVIEW_SHIFT or 0)
+  pages.movePreview(bench, S.at.x + S.full > PREVIEW_X and PREVIEW_SHIFT or 0)
 end
 
 local function findBench()
   return game.findBench(pc_)
-end
-
-local veiled = {} -- parts of the game that this mod does not let be drawn
-local function isVeiled(w)
-  return veiled[w:GetAddress()]
-end
-local function onScreen(part)
-  return game.onScreen(part, isVeiled)
-end
--- The page with the faceted gems of the inventory, the gem case or the auction. All of them are the same page in the same window.
-local function findInventory()
-  if not alive(pc_) then
-    return
-  end
-  for _, key in ipairs({ "WBP_CharacterWindow", "LastCharacterWindow" }) do
-    local win = pc_[key]
-    if alive(win) and win:IsVisible() and (win:IsInViewport() or pc_.ViewingCharacterWindow) then
-      local page = win.Page_Inventory
-      if alive(page) and page.CurrentItemType == game.GEMS then
-        return page, win
-      end
-    end
-  end
-end
--- the same page whatever it shows and whether or not it is still open: to give the game's list back
-local function anyInventory()
-  if not alive(pc_) then
-    return
-  end
-  for _, key in ipairs({ "WBP_CharacterWindow", "LastCharacterWindow" }) do
-    local win = pc_[key]
-    if alive(win) and alive(win.Page_Inventory) then
-      return win.Page_Inventory
-    end
-  end
-end
--- what is on the screen now: its kind (nil: nothing to show a grid for), the page, and the window it is in
-local function findPlace()
-  local page, win = findInventory()
-  if page then
-    local list = page.ListView_Inventory_0
-    if alive(list) and #page.SortedItemArray > 0 and onScreen(list) and onScreen(page) then
-      return "inventory", page, win
-    end
-  end
-  local bench = findBench()
-  if bench then
-    local list = bench.ListView_Gems_0
-    if alive(list) and #bench.SortedItemArray > 0 and onScreen(list) then
-      return "bench", bench
-    end
-    return nil, bench
-  end
-  return nil, page
-end
--- in front of the window that the page is in, but not of anything the game opens later
-local function orderOf(win)
-  local z = try("order of the window", function()
-    for _, sub in ipairs(FindAllOf("GameViewportSubsystem") or {}) do
-      if alive(sub) and not sub:GetFullName():find("Default__", 1, true) then
-        return sub:GetWidgetSlot(win).ZOrder
-      end
-    end
-  end)
-  if type(z) ~= "number" then
-    z = 100
-  end
-  once("order of the game's window: " .. z)
-  return z
 end
 
 ---------------------------------------------------------------- opening and closing
@@ -956,7 +851,7 @@ local function buildPanel(canvas)
   fit(set[S.at.cols])
 end
 -- which tab, which list
-local function pages()
+local function showTab()
   local paste = S.kind == "bench" and game.present("MeleeStones")
   S.docked = paste and set.tab == "paste"
   show(S.tabs[2].w, paste, VISIBLE)
@@ -997,24 +892,11 @@ local function drag()
   end
 end
 
--- the game's own list lies behind the panel and is not drawn while the panel is open; it goes on working
-local function drawList(owner, on)
-  -- not the bench's Window_ItemList: the game puts a larger part of the page in there later on
-  local parts = S and S.kind == "inventory" and { owner.Window_ItemList }
-    or { owner.ListView_Gems_0, owner.GemSortControls_0 }
-  for _, w in pairs(parts) do
-    if alive(w) then
-      w:SetRenderOpacity(on and 1 or 0)
-      veiled[w:GetAddress()] = not on or nil
-    end
-  end
-end
-
 -- Is something being carried? A gem picked here, or anything else: an ornament, a gem of the game's list, a paste stone. The bench keeps
 -- the piece that follows the mouse, and a picture of it while it is not over the jewellery. Between two stones that are placed one after
 -- the other the hand is empty for a moment: only after a while of that the panel comes back.
 local function hold(bench, now)
-  local hand, signs = S.hand, heldSigns(bench)
+  local hand, signs = S.hand, pages.heldSigns(bench, pc_)
   local idle = hand.idle or {}
   local any = signs.piece and not idle.piece or signs.picture and not idle.picture
   if not signs.piece and not signs.picture then
@@ -1108,7 +990,7 @@ local function close()
   end
   local s = S
   local bench = s.kind == "bench" and findBench() or nil
-  local owner = bench or s.kind == "inventory" and anyInventory() or nil
+  local owner = bench or s.kind == "inventory" and pages.anyInventory(pc_) or nil
   if alive(s.host) and s.host:IsInViewport() then
     if s.open and bench then
       pcall(unhover)
@@ -1116,10 +998,10 @@ local function close()
     s.host:RemoveFromParent()
   end
   if s.open and bench then
-    shift(bench, 0)
+    pages.movePreview(bench, 0)
   end
   if s.open and alive(owner) then
-    try("showing the list", drawList, owner, true)
+    try("showing the list", pages.showList, s.kind, owner, true)
   end
   if s.kind == "bench" then
     game.tell("GemGrid.dock", "")
@@ -1137,7 +1019,6 @@ local function open(pc, kind, owner, win)
     kind = kind,
     at = at_,
     bench = findBench,
-    owner = findInventory,
     prices = true,
     open = set[at_.open],
     buttons = {},
@@ -1162,7 +1043,7 @@ local function open(pc, kind, owner, win)
     shapeless = 0,
   }
   local s = S
-  ui.openLayer(kind == "inventory" and alive(win) and orderOf(win) or 0)
+  ui.openLayer(kind == "inventory" and alive(win) and pages.orderOf(win) or 0)
   local size, scale
   s.k, size, scale = ui.pageScale(pc)
   once(string.format("screen %.0f x %.0f, scale %.2f, panel x%.2f", size.X, size.Y, scale, s.k))
@@ -1178,13 +1059,13 @@ local function open(pc, kind, owner, win)
   end)
   if s.open then
     buildPanel(s.canvas)
-    drawList(owner, false)
+    pages.showList(kind, owner, false)
     if kind == "bench" then
       makeRoom(owner)
     end
   else
     local b = at_.button
-    drawList(owner, true)
+    pages.showList(kind, owner, true)
     ui.wordButton(s.canvas, b[1] * s.k, b[2] * s.k, b[3], b[4], "Gem grid", function()
       act.open(true)
     end, 11)
@@ -1381,7 +1262,7 @@ local function tick()
       end
       nextPc = now + EVERY.place
     end
-    local kind, bench, win = findPlace()
+    local kind, bench, win = pages.find(pc_)
     if not bench then
       close()
       broken = nil
@@ -1422,11 +1303,11 @@ local function tick()
   if not S.open then
     return
   end
-  pages()
+  showTab()
   drag()
   publish(now)
   if #S.waiting > 0 then
-    local kind, bench = findPlace()
+    local kind, bench = pages.find(pc_)
     if kind == S.kind then
       learn(bench)
     end
