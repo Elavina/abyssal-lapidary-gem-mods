@@ -8,12 +8,11 @@
 --   * If the mod MeleeStones is there, its paste stones get a tab in this panel.
 
 local VERSION = "1.0.6"
-local SMALL = 12 -- grams: "Small only" shows gems lighter than this
 local HEIGHT = 590
--- where the panel is on a 1920 x 1080 page, how many columns fit there, and where the button is that brings it back
+-- where the panel is on a 1920 x 1080 page, and where the button is that brings it back
 local PLACES = {
-  bench = { x = 40, y = 372, min = 4, max = 18, open = "open", cols = "cols", button = { 436, 382, 96, 30 } },
-  inventory = { x = 126, y = 338, min = 4, max = 6, open = "invopen", cols = "invcols", button = { 646, 366, 84, 28 } },
+  bench = { x = 40, y = 372, open = "open", cols = "cols", button = { 436, 382, 96, 30 } },
+  inventory = { x = 126, y = 338, open = "invopen", cols = "invcols", button = { 646, 366, 84, 28 } },
 }
 local PREVIEW_X, PREVIEW_SHIFT = 620, 372 -- a panel at the bench that reaches further right than this moves the game's preview by so much
 -- seconds between two looks at: the player, where the player is, the game's list of gems, what the mouse is on, cuts without a picture
@@ -48,49 +47,14 @@ end
 
 local game = dofile(FOLDER .. "/Scripts/game.lua")("GemGrid")
 local log, once, alive, find, try, gemId = game.log, game.once, game.alive, game.find, game.try, game.gemId
-local ITEM_ID, DETAILS, PRICE = game.ITEM_ID, game.DETAILS, game.PRICE
+local ITEM_ID, PRICE = game.ITEM_ID, game.PRICE
 
----------------------------------------------------------------- settings (kept in this mod's folder)
+local settings = dofile(FOLDER .. "/Scripts/settings.lua")(game, FOLDER)
+local gems = dofile(FOLDER .. "/Scripts/gems.lua")(game)
+local set = settings.values
 
-local set =
-  { open = true, cols = 5, invopen = true, invcols = 6, tab = "gems", group = "colour", sort = "heavy", small = false }
-local function loadSettings()
-  local f = io.open(FOLDER .. "/settings.txt", "r")
-  if not f then
-    return
-  end
-  for line in f:lines() do
-    local k, v = line:match("^(%a+)=(%w+)")
-    if k == "cols" or k == "invcols" then
-      local p = k == "cols" and PLACES.bench or PLACES.inventory
-      set[k] = math.max(p.min, math.min(p.max, math.floor(tonumber(v) or set[k])))
-    elseif k == "open" or k == "invopen" or k == "small" then
-      set[k] = v == "true"
-    elseif k == "tab" and (v == "gems" or v == "paste") then
-      set.tab = v
-    elseif k == "group" and (v == "colour" or v == "cut" or v == "none") then
-      set.group = v
-    elseif k == "sort" and (v == "heavy" or v == "light" or v == "quality" or v == "price") then
-      set.sort = v
-    end
-  end
-  f:close()
-end
-local function saveSettings()
-  local f = io.open(FOLDER .. "/settings.txt", "w")
-  if not f then
-    once("settings could not be saved")
-    return
-  end
-  for _, k in ipairs({ "open", "cols", "invopen", "invcols", "group", "sort", "small", "tab" }) do
-    f:write(k, "=", tostring(set[k]), "\n")
-  end
-  f:close()
-end
+---------------------------------------------------------------- the pictures of cuts
 
----------------------------------------------------------------- what is known about each gem (plain Lua, no game objects)
-
-local GRADES = { "Crude", "Ordinary", "Fine", "Superb", "Perfect", "Exquisite" }
 local gradeColor = {
   { 0.20, 0.20, 0.20 },
   { 0.30, 0.32, 0.28 },
@@ -103,29 +67,10 @@ local gradeColor = {
     0.02,
   },
 }
-local FAMILIES = { -- order on the screen, and the colour of the button (linear)
-  { "Red", 1, 0.01, 0.015 },
-  { "Pink", 0.95, 0.33, 0.55 },
-  { "Orange", 1, 0.32, 0.03 },
-  { "Yellow", 1, 0.66, 0.06 },
-  { "Green", 0.10, 0.62, 0.08 },
-  { "Teal", 0.06, 0.52, 0.42 },
-  { "Light blue", 0.22, 0.62, 1 },
-  { "Blue", 0.01, 0.14, 0.85 },
-  { "Purple", 0.36, 0.16, 0.72 },
-  { "Brown", 0.33, 0.18, 0.09 },
-  { "White", 0.92, 0.92, 0.92 },
-}
+local FAMILIES = gems.FAMILIES
 local familyRank = {}
 for i, f in ipairs(FAMILIES) do
-  familyRank[f[1]] = i
-end
-
--- A cut goes by the name that the game itself has for it, such as RoundBrilliant. In some languages two cuts are called the same.
-local titles = {} -- that name > what the cut is called on the screen
-local keys = {} -- the cut as it is written in the name of a gem > that name, or false if there are two
-local function titleOf(cut)
-  return titles[cut] or cut
+  familyRank[f.name] = i
 end
 
 local NEUTRAL = "ui-gem" -- shown until the picture of a cut is ready
@@ -157,115 +102,6 @@ local function pictureOf(cut)
     return name, lengths[name]
   end
   return NEUTRAL, 2 -- half of the game's cuts are longer
-end
-
-local minerals, known = {}, {} -- by mineral row name; by gem id
-local function mineralOf(lib, pc, row)
-  if minerals[row] then
-    return minerals[row]
-  end
-  local m = try("mineral " .. row, function()
-    local at, name, mat = {}, {}, {}
-    lib:GetIndexFromMaterialName(FName(row), pc, at)
-    local index = at["Material Index"]
-    if not index then
-      return
-    end
-    lib:GetMineralMaterialByIndex(index, pc, name, mat)
-    return {
-      name = mat.MineralName and mat.MineralName:ToString(),
-      color = mat.Color and { mat.Color.R, mat.Color.G, mat.Color.B },
-    }
-  end) or {}
-  minerals[row] = { name = m.name or row, color = m.color or { 0.5, 0.5, 0.5 } }
-  return minerals[row]
-end
-local function withoutCut(s)
-  return (s:gsub(" Cut$", ""):gsub(" Cut (%u+)$", " %1"))
-end
-local function nameOf(method)
-  return (method:GetFName():ToString():gsub("^FacetMethod_", ""))
-end
--- what the game keeps of a gem beside the item: its corners, and its cut
-local function gemShape(shapes, item)
-  if shapes and shapes:Contains(item[ITEM_ID]) then
-    return shapes:Find(item[ITEM_ID]):get()
-  end
-end
--- the longer side of a gem seen from above, in units of the game
-local function sideOf(shape)
-  local corners, x0, x1, y0, y1 = shape.Vertices, math.huge, -math.huge, math.huge, -math.huge
-  for i = 1, #corners do
-    local corner = corners[i]
-    local x, y = corner.X, corner.Y
-    x0, x1, y0, y1 = math.min(x0, x), math.max(x1, x), math.min(y0, y), math.max(y1, y)
-  end
-  local side = math.max(x1 - x0, y1 - y0)
-  return side > 0 and side or nil
-end
--- the game's own name for the cut of a gem
-local function cutOf(shape)
-  local method = shape.DA_Item
-  if not alive(method) then
-    return
-  end
-  local key, title = nameOf(method), withoutCut(method.Name:ToString())
-  if title ~= "" then
-    titles[key] = title
-  end
-  return key
-end
-local function describe(lib, pc, item, id, shapes)
-  local d, full, simple = {}, {}, {}
-  item[DETAILS]:ForEach(function(k, v)
-    d[k:get():ToString()] = v:get():ToString()
-  end)
-  lib:GetNameFromItemData(item, pc, full)
-  lib:GetSimpleGemNameFromItemData(item, pc, simple)
-  full, simple = full.Name and full.Name:ToString() or "?", simple.Name and simple.Name:ToString() or ""
-  local q = math.floor(tonumber(d.MineralQuality) or 0)
-  local rest = full
-  if GRADES[q] and rest:sub(1, #GRADES[q] + 1) == GRADES[q] .. " " then
-    rest = rest:sub(#GRADES[q] + 2)
-  end
-  local stone = mineralOf(lib, pc, d.MineralRowName or "?")
-  local mineral, written = simple ~= "" and simple or rest, rest
-  local _, to = rest:find(simple, 1, true)
-  if simple ~= "" and to then
-    written = rest:sub(to + 1)
-  end
-  written = written:gsub("^%s+", ""):gsub("%s+$", "")
-  -- paste stones have names of their own: "Diamond Imitation · Marquise Cut"
-  local paste = d.JewelryImitation ~= nil
-  if paste then
-    mineral, written = stone.name, full:match("·%s*(.+)$") or full
-  end
-  written = withoutCut(written)
-  local shape = try("shape of a gem", gemShape, shapes, item)
-  local cut = shape and try("cut of a gem", cutOf, shape)
-  if cut and written ~= "" then
-    keys[written] = (keys[written] == nil or keys[written] == cut) and cut
-    titles[cut] = titles[cut] or written
-  end
-  local fam, hue = game.family(stone.color)
-  if fam == "Red" and hue < 180 then
-    hue = hue + 360
-  end
-  return {
-    id = id,
-    full = full,
-    mineral = mineral,
-    cut = cut,
-    written = not cut and (written ~= "" and written or "Other") or nil,
-    paste = paste,
-    q = paste and 0 or q,
-    weight = tonumber(d.NetWeight) or 0,
-    price = tonumber(item[PRICE]) or 0,
-    color = stone.color,
-    family = fam,
-    hue = hue,
-    side = shape and try("size of a gem", sideOf, shape),
-  }
 end
 
 ---------------------------------------------------------------- widgets
@@ -412,16 +248,6 @@ local function fitting(s, most, width)
   end
   return math.min(most, math.max(5.5, math.floor(width / (sum / 1000 * 4 / 3) * 10) / 10))
 end
-local function thousands(n)
-  local t = string.format("%d", math.floor(n + 0.5))
-  while true do
-    local u, k = t:gsub("^(-?%d+)(%d%d%d)", "%1,%2")
-    t = u
-    if k == 0 then
-      return t
-    end
-  end
-end
 
 ---------------------------------------------------------------- the open panel
 
@@ -471,7 +297,7 @@ local function newTile(g)
   local icon, long = pictureOf(g.cut)
   local b = ui.rawButton(S.inside, ui.TILE, ui.TILE_EDGE, ui.GLOW)
   local c = ui.frame(b)
-  local q = gradeColor[g.q]
+  local q = gradeColor[g.quality]
   if q then
     plain(c, "ui-tint", 1, TILE_H - 46, TILE_W - 2, 45, rgba(q[1], q[2], q[3], 0.34)) -- the quality, like the rows of the game's list
     at(c, box(c, rgba(q[1], q[2], q[3])), 1, TILE_H - 3, TILE_W - 2, 2)
@@ -480,13 +306,13 @@ local function newTile(g)
   local side = g.side or long * (math.max(g.weight, 0.1) / DENSITY) ^ (1 / 3)
   ui.gemImage(c, icon, g.color, TILE_W / 2, 35, math.min(62, 17 + 45 * (side / 7.75) ^ 0.75))
   ui.gemImage(c, icon .. "-side", g.color, TILE_W - 13, 11, 22)
-  local name = g.paste and g.mineral .. " (paste)" or g.mineral
+  local name = g.isPaste and g.mineral .. " (paste)" or g.mineral
   local small = fitting(name, 9, TILE_W - 5)
   caption(c, name, 0, 65 + (9 - small) * 0.8, TILE_W, small, WHITE)
   local priced = S.kind == "inventory" and S.prices
   caption(
     c,
-    string.format("%.1f g", g.weight) .. (priced and "  ·  " .. thousands(g.price) or ""),
+    string.format("%.1f g", g.weight) .. (priced and "  ·  " .. gems.priceText(g) or ""),
     1,
     priced and 80 or 79,
     TILE_W - 2,
@@ -519,7 +345,7 @@ local function newCut(cut)
   local c = ui.frame(b)
   ui.gemImage(c, icon, COLOR.cut, TILE_W / 2, 30, 44)
   ui.gemImage(c, icon .. "-side", COLOR.cut, TILE_W - 13, 11, 22)
-  local label = text(c, 8, WHITE, titleOf(cut))
+  local label = text(c, 8, WHITE, gems.cutTitle(cut))
   label:SetJustification(ui.CENTER)
   label:SetAutoWrapText(true)
   at(c, label, 2, 55, TILE_W - 4, 30)
@@ -578,8 +404,8 @@ local SORTS = {
     end
   end,
   quality = function(a, b)
-    if a.q ~= b.q then
-      return a.q > b.q
+    if a.quality ~= b.quality then
+      return a.quality > b.quality
     end
     if a.weight ~= b.weight then
       return a.weight > b.weight
@@ -597,23 +423,23 @@ local function outdated(tile, cut)
 end
 -- which gems go where; the tiles themselves are built over the next frames
 local function layout()
-  local gems, cuts, colourCount, listed, pasted = {}, {}, {}, 0, 0
+  local shown, cuts, colourCount, listed, pasted = {}, {}, {}, 0, 0
   for _, id in ipairs(S.ids) do
-    local g = known[id]
-    local hidden = g and g.paste and S.kind == "bench" -- the bench lists the paste stones of the piece; they cannot be picked again
+    local g = gems.get(id)
+    local hidden = g and g.isPaste and S.kind == "bench" -- the bench lists the paste stones of the piece; they cannot be picked again
     if hidden then
       pasted = pasted + (S.used[id] and 1 or 0)
     elseif g then
       listed = listed + 1
     end
-    if g and not hidden and not (set.small and g.weight >= SMALL) then
+    if g and not hidden and not (set.small and g.weight >= settings.SMALL) then
       if not cutFilter or g.cut == cutFilter then
         colourCount[g.family] = (colourCount[g.family] or 0) + 1
       end
       if not colourFilter or g.family == colourFilter then
         cuts[g.cut] = (cuts[g.cut] or 0) + 1
         if not cutFilter or g.cut == cutFilter then
-          gems[#gems + 1] = g
+          shown[#shown + 1] = g
         end
       end
     end
@@ -623,7 +449,7 @@ local function layout()
     list[#list + 1] = cut
   end
   table.sort(list, function(a, b)
-    local ta, tb = titleOf(a), titleOf(b)
+    local ta, tb = gems.cutTitle(a), gems.cutTitle(b)
     if ta ~= tb then
       return ta < tb
     end
@@ -635,12 +461,12 @@ local function layout()
   local groupOf = set.group == "colour" and function(g)
     return familyRank[g.family], g.family
   end or set.group == "cut" and function(g)
-    return cutRank[g.cut], titleOf(g.cut)
+    return cutRank[g.cut], gems.cutTitle(g.cut)
   end or function()
     return 0, nil
   end
   local better = SORTS[set.sort]
-  table.sort(gems, function(a, b)
+  table.sort(shown, function(a, b)
     local ga, gb = groupOf(a), groupOf(b)
     if ga ~= gb then
       return ga < gb
@@ -667,11 +493,11 @@ local function layout()
     y = HEADING_H + math.ceil(#list / S.cols) * (TILE_H + GAP)
   else
     local count = {}
-    for _, g in ipairs(gems) do
+    for _, g in ipairs(shown) do
       local k = groupOf(g)
       count[k] = (count[k] or 0) + 1
     end
-    for _, g in ipairs(gems) do
+    for _, g in ipairs(shown) do
       local k, name = groupOf(g)
       if k ~= last then
         if last then
@@ -692,7 +518,7 @@ local function layout()
       end
       col = col + 1
     end
-    if #gems > 0 then
+    if #shown > 0 then
       y = y + TILE_H + GAP
     end
   end
@@ -722,14 +548,17 @@ local function layout()
     end
     show(b.line, colourFilter == b.family)
   end
-  say(S.cutButton.text, choosing and short("Back to gems") or cutFilter and titleOf(cutFilter) .. "  ×" or "All cuts")
+  say(
+    S.cutButton.text,
+    choosing and short("Back to gems") or cutFilter and gems.cutTitle(cutFilter) .. "  ×" or "All cuts"
+  )
   say(S.groupButton.text, short(GROUP_NAMES[set.group]))
   say(S.sortButton.text, short(SORT_NAMES[set.sort]))
   tint(S.cutButton.text, (cutFilter or choosing) and GOLD or WHITE)
   tint(S.smallButton.text, set.small and GOLD or GREY)
   show(S.smallMark, set.small)
   S.listed, S.pasted = listed, pasted
-  S.shown = #gems
+  S.shown = #shown
   S.dirty, S.marks = false, true
 end
 
@@ -832,7 +661,7 @@ local function pickInventory(id)
       local source = i <= #sources and sources[i] or i - 1
       page:ItemLine_ClickByGuid(items[i][ITEM_ID], source)
       local now = game.guidText(page.CurrentItemData[ITEM_ID])
-      log("selected " .. known[id].full .. (now == id and "" or ", but the page shows another gem"))
+      log("selected " .. gems.get(id).fullName .. (now == id and "" or ", but the page shows another gem"))
       if now ~= id then
         S.note = "The game selected another gem. Please check the details, or use the game's list."
       end
@@ -859,7 +688,7 @@ function act.pick(b)
     S.note = "Could not pick this one here. Please use the game's list."
     return
   end
-  log("picked " .. known[b.id].full .. ", row " .. r.index)
+  log("picked " .. gems.get(b.id).fullName .. ", row " .. r.index)
   local hand = S.hand
   if not hand.carry then
     hand.idle = heldSigns(r.bench)
@@ -893,23 +722,23 @@ end
 function act.choose(b)
   set[b.key] = b.value
   S.dirty, S.top = true, true
-  saveSettings()
+  settings.save()
 end
 function act.tab(b)
   if set.tab ~= b.tab then
     set.tab = b.tab
-    saveSettings()
+    settings.save()
   end
 end
 function act.small()
   set.small = not set.small
   S.dirty, S.top = true, true
-  saveSettings()
+  settings.save()
 end
 function act.open(on)
   set[S.at.open] = on
   S.again = true
-  saveSettings()
+  settings.save()
 end
 
 -- The preview window of the game lies under a wide panel, so it moves to the right for as long as the panel is open.
@@ -1123,16 +952,16 @@ local function buildPanel(canvas)
   all.line = plain(gems, "ui-line", 12, COLOURS_Y + 20, 28, 2, GOLD)
   S.swatches = { all }
   for _, f in ipairs(FAMILIES) do
-    local c = rgba(f[2], f[3], f[4])
+    local c = rgba(f.color[1], f.color[2], f.color[3])
     local line = box(gems, CLEAR, GOLD, 1, 0)
     local under = at(gems, line, 0, COLOURS_Y - 2, 26, 24)
     local b = ui.rawButton(gems, c, BRASS, c)
-    b:SetToolTipText(FText(f[1]))
+    b:SetToolTipText(FText(f.name))
     local s = ui.register({
       w = b,
       slot = at(gems, b, 0, COLOURS_Y, 26, 20),
       run = act.colour,
-      family = f[1],
+      family = f.name,
       line = line,
       under = under,
     })
@@ -1141,7 +970,7 @@ local function buildPanel(canvas)
   S.cutButton = textButton(gems, 0, BUTTONS_Y, 90, 24, "", act.cut, 10, true)
   S.groupButton = textButton(gems, 0, BUTTONS_Y, 90, 24, "", act.menu, 10, true)
   S.sortButton = textButton(gems, 0, BUTTONS_Y, 90, 24, "", act.menu, 10, true)
-  S.smallButton = textButton(gems, 0, BUTTONS_Y, 90, 24, "Under " .. SMALL .. " g", act.small, 10)
+  S.smallButton = textButton(gems, 0, BUTTONS_Y, 90, 24, "Under " .. settings.SMALL .. " g", act.small, 10)
   S.smallMark, S.smallMarkSlot = plain(gems, "ui-line", 0, BUTTONS_Y + 21, 60, 1, GOLD)
 
   local scroll = ui.construct("ScrollBox", gems)
@@ -1201,7 +1030,8 @@ local function drag()
     local lib = find("/Script/UMG.Default__WidgetLayoutLibrary")
     local mouse = lib:GetMousePositionOnViewport(pc_)
     local cols = math.floor((mouse.X / S.k - S.at.x - EDGES + GAP) / (TILE_W + GAP) + 0.5)
-    cols = math.max(S.at.min, math.min(S.at.max, cols))
+    local limits = settings.COLUMNS[S.at.cols]
+    cols = math.max(limits.min, math.min(limits.max, cols))
     S.dragging = true
     if cols ~= S.cols then
       set[S.at.cols] = cols
@@ -1210,7 +1040,7 @@ local function drag()
     end
   elseif S.dragging then
     S.dragging = nil
-    saveSettings()
+    settings.save()
     S.refit = true
   end
 end
@@ -1386,7 +1216,7 @@ local function open(pc, kind, owner, win)
   once(string.format("screen %.0f x %.0f, scale %.2f, panel x%.2f", size.X, size.Y, scale, s.k))
   try("quality colours", function()
     local names = find(game.LIB)
-    for q = 1, #GRADES do
+    for q = 1, #gradeColor do
       local c = names:GetMineralQualityColor(q, pc)
       c = c.SpecifiedColor or c
       if c.R + c.G + c.B > 0.02 then
@@ -1438,7 +1268,7 @@ local function refresh(bench)
   for i = 1, #items do
     local id = gemId(items[i])
     ids[i] = id
-    local g = known[id]
+    local g = gems.get(id)
     if g then
       local price = tonumber(items[i][PRICE]) or 0
       if price ~= g.price then
@@ -1456,7 +1286,7 @@ local function refresh(bench)
     local had = {}
     for i, id in ipairs(ids) do
       had[id] = true
-      if not known[id] then
+      if not gems.get(id) then
         S.waiting[#S.waiting + 1] = id
       end
     end
@@ -1504,31 +1334,12 @@ local function learn(bench)
       if os.clock() >= stop then
         S.waiting[#S.waiting + 1] = id
       else
-        known[id] = try("a gem could not be read", describe, lib, S.pc, items[i], id, shapes)
-          or {
-            id = id,
-            full = "Unknown gem",
-            mineral = "Unknown",
-            written = "Other",
-            q = 1,
-            weight = 1,
-            price = 0,
-            color = { 0.5, 0.5, 0.5 },
-            family = "White",
-            hue = 0,
-          }
+        gems.read(lib, S.pc, items[i], id, shapes)
       end
     end
   end
-  -- a gem without a shape goes with those that have one and are written the same
-  for _, g in pairs(known) do
-    if g.written then
-      g.cut = keys[g.written] or g.written
-    end
-  end
-  if not titles[cutFilter] then
-    cutFilter = keys[cutFilter] or cutFilter
-  end
+  gems.joinCuts()
+  cutFilter = gems.currentCut(cutFilter)
   S.dirty = true
 end
 
@@ -1542,12 +1353,12 @@ local unwritable = false
 local function nextCut()
   local own, other = {}, nil
   for _, id in ipairs(S and S.ids or {}) do
-    if known[id] then
-      own[known[id].cut] = true
+    if gems.get(id) then
+      own[gems.get(id).cut] = true
     end
   end
   for _, method in ipairs(FindAllOf("BPPDA_Item_FacetMethod_C") or {}) do
-    local cut = alive(method) and nameOf(method)
+    local cut = alive(method) and gems.cutName(method)
     if cut and not cut:find("^Default__") and not tried[cut] and pictureOf(cut) == NEUTRAL then
       if own[cut] then
         return method, cut
@@ -1555,7 +1366,7 @@ local function nextCut()
       other = other or method
     end
   end
-  return other, other and nameOf(other)
+  return other, other and gems.cutName(other)
 end
 local function shapeOf(method)
   local mesh, corners, triangles, V, T = method.FacetReferenceMesh, {}, {}, {}, {}
@@ -1676,15 +1487,15 @@ local function point()
       try("preview", hover, over)
     end
   end
-  local g = over and known[over]
+  local g = over and gems.get(over)
   say(
     S.info,
     S.note
       or g and string.format(
         "%s  ·  %.1f g  ·  %s%s%s",
-        g.full,
+        g.fullName,
         g.weight,
-        S.kind == "inventory" and S.prices and thousands(g.price) .. "  ·  " or "",
+        S.kind == "inventory" and S.prices and gems.priceText(g) .. "  ·  " or "",
         g.family,
         S.used[over] and "  ·  in use" or ""
       )
@@ -1694,7 +1505,7 @@ local function point()
         .. " gems"
         .. (S.pasted > 0 and "  ·  " .. S.pasted .. (S.pasted == 1 and " paste stone" or " paste stones") .. " in this piece" or "")
         .. (colourFilter and "  ·  " .. colourFilter or "")
-        .. (cutFilter and "  ·  " .. titleOf(cutFilter) or "")
+        .. (cutFilter and "  ·  " .. gems.cutTitle(cutFilter) or "")
   )
 end
 
@@ -1817,7 +1628,7 @@ local function tick()
     end
   end
   for _ = 1, math.min(TILES_A_FRAME, #S.queue) do
-    newTile(known[table.remove(S.queue, 1)])
+    newTile(gems.get(table.remove(S.queue, 1)))
     S.marks = true
   end
   S.ready = true
@@ -1836,10 +1647,10 @@ local function tick()
   fade()
 end
 
-loadSettings()
+settings.load()
 RegisterLoadMapPreHook(function() -- everything from the old level is gone, and another save may be loaded
   S, pc_, broken = nil, nil, nil
-  known = {}
+  gems.forget()
 end)
 local mine = game.onlyCopy()
 LoopInGameThreadWithDelay(1, function()
