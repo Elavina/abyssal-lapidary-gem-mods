@@ -33,11 +33,12 @@ python tests/run_tests.py
 
 CI runs on Linux, but the players are on Windows. When a mod handles files, open pictures in binary mode (`"wb"`), close a file before deleting it, and expect folders such as `D:\游戏`.
 
-The tests do not need the game, but they only know what the stand-in knows. Please also try your change in the game: run `python tools/build.py`, copy the folder `dist/workshop/GemGrid/content/ue4ss/Mods/GemGrid` (or the same with `MeleeStones`) into `GCMC/Binaries/Win64/ue4ss/Mods`, restart, and look for `[GemGrid]` or `[MeleeStones]` in `ue4ss/UE4SS.log`.
+The tests do not need the game, but they only know what the stand-in knows. Please also try your change in the game: run `python tools/build.py`, copy the folder `dist/workshop/GemGrid/content/ue4ss/Mods/GemGrid` (or the same with `MeleeStones`) into `GCMC/Binaries/Win64/ue4ss/Mods`, put an empty file called `enabled.txt` into it, restart, and look for `[GemGrid]` or `[MeleeStones]` in `ue4ss/UE4SS.log`.
 
 ## Rules that keep the game from crashing
 
 - Check `alive(object)` before every use of a game object. Calling one that the game has destroyed crashes the whole game, and `pcall` cannot catch that.
+- Never read a TArray past its length (`#array`): UE4SS then makes the game's own array longer.
 - Wrap calls into the game in `try("what", ...)`, so that a game update breaks one feature and not everything.
 - Go by the game's internal names (`FacetMethod_RoundBrilliant`), never by the text on the screen. Players use ten languages.
 - GemGrid never writes to the save. MeleeStones only adds stones that the game itself could have made, no heavier than `MAX_GRAMS`.
