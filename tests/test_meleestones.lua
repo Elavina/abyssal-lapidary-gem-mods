@@ -1,37 +1,168 @@
 -- MeleeStones on its own, in a window of its own
 -- mods: MeleeStones
----- test: a session at the bench
-expect_log('NOT MADE'); expect_log('taking out the shape of an unused stone') -- it is made to fail on purpose below
-local D='Details_16_08FF735E42DE547762A391ADC75E158A'; local I='GUID_44_CF0465C64EEA089B43C7A499DA43F817'; local P='Price_41_F5E48C544D681677211CA3975B2E0158'
-phan=widget('SizeBox'); phan.vis=1; bench.SizeBox_CompPhantom=phan; bench.GemSortControls_0=widget('SizeBox'); pawn.CurrentJewelryCompPhantom=null; inp={}; bench.DockedGemGuids={}
-pawn.CurrentJewelryActor=ud{GetFacetStoneGuids=function(_,o) for i,g in ipairs(inp) do o[i]={get=function() return g end} end end}
-pawn.AdornmentEditSession=ud{MakeImitationGem=function(_,it,m,out) if NOSESSION then error('no table was on the stack') end; out[D]={[get('JewelryImitation')]=get('1'),[get('MineralRowName')]=get(it[D].kv.MineralRowName),[get('NetWeight')]=get(it[D].kv.NetWeight),[get('JewelryImitationMineralName')]=get(m.MineralRowName)} end}
-local function piece() return ud{IsActorBeingDestroyed=function(s) return s.dying end} end
-local HAND
-bench.OnCompItemClick_Event=function(_,c,i,v,it) assert(i==-1 and c==null); HAND=it; pawn.CurrentJewelryCompPhantom=piece() end
-local function n() local k=0; for _ in pairs(MESH) do k=k+1 end return k end
-local function bagHas(it) for _,x in ipairs(INV) do if x[I].A==it[I].A then return x end end end
-local function place() local x=SUB:TryTakeItemByGuid(HAND[I],3,true,{},{}); assert(x,'NOT PLACED: the bench could not take it from the inventory'); assert(x[D].kv.JewelryImitation=='1' and x[P]==0); bench.DockedGemGuids[#bench.DockedGemGuids+1]=HAND[I]; inp[#inp+1]=HAND[I]; pawn.CurrentJewelryCompPhantom.dying=true end
-local before={}; for i,g in ipairs(GEMS) do before[i]=g[D].kv.NetWeight..g.row..g[P]..g[I].A..(g[D].kv.ActivationEffectId or '') end
-run(50); assert(label('Paste stones') and not label('Close')); press(label('Paste stones')); run(20); assert(label('Close') and label('Pick up a stone')); local N0=n(); assert(N0==105)
-press(label('Pick up a stone')); run(3); assert(HAND and n()==N0+1); assert(HAND[D].kv.JewelryImitation=='1' and HAND[D].kv.NetWeight=='1.000000' and HAND[D].kv.MineralRowName=='Diamond' and not HAND[D].kv.ActivationEffectId and HAND[P]==0 and HAND['Modifiers_49_3134AC55490079CA4C4E66A24A83A787'].n==0)
-local k=HAND[I].A..',2,-3,4'; assert(math.abs(MESH[k].Vertices[3].X-3)<1e-9 and MESH[k].MineralMaterial.of=='Diamond' and MESH[k].MineralRowName=='Diamond','one gram has the size of one gram')
-run(60); assert(n()==N0+1); local first=HAND; place(); run(60); assert(HAND~=first and n()==N0+2,'keep placing gives the next one'); 
-press(label('0.5 g')); run(3); assert(n()==N0+2 and HAND[D].kv.NetWeight=='0.500000','swapped in hand, the old shape is gone'); assert(MESH[first[I].A..',2,-3,4'],'the placed one stays')
-pawn.CurrentJewelryCompPhantom.dying=true; run(70); assert(n()==N0+1,'put down: shape taken out'); local h=HAND; run(120); assert(HAND==h,'and no next one')
-press(label('2 g')); run(3); assert(HAND==h); press(label('Keep placing: on')); run(3); press(label('Pick up a stone')); run(3); place(); run(90); assert(n()==N0+2 and pawn.CurrentJewelryCompPhantom.dying,'only one')
--- the piece has it but the bench does not say so
-press(label('Pick up a stone')); run(3); SUB:TryTakeItemByGuid(HAND[I],3,true,{},{}); pawn.CurrentJewelryCompPhantom.dying=true; run(80); assert(n()==N0+3,'kept'); assert(#INV==106) 
--- other colours: one owned, and one from the game's table only
-local sw={}; walk(root(),function(w,x,y,v) if v and w.class=='Button' and w.slot and w.slot.w==20 and w.slot.h==17 then sw[#sw+1]=w end end,0,0,true); print('colours '..#sw..'\n'); assert(#sw==42)
-press(sw[#sw]); run(2); press(label('Pick up a stone')); run(3); local kk=HAND[I].A..',2,-3,4'; print('last colour '..MESH[kk].MineralRowName..'\n'); assert(MESH[kk].MineralMaterial.of==MESH[kk].MineralRowName)
--- the first way fails: the second is used; both fail: nothing is left behind
-NOSESSION=true; press(label('1 g')); run(3); assert(FELLBACK=='Round Brilliant Cut' and HAND[D].kv.NetWeight=='1.000000'); local c=n(); pawn.CurrentJewelryCompPhantom.dying=true; run(80); assert(n()==c-1 and #INV==106,'taken back')
-REFUSE=true; h=HAND; press(label('Pick up a stone')); run(3); REFUSE=nil; assert(HAND==h and n()==c-1 and #INV==106,'refused: nothing left')
-local f=shapes.SaveMeshData; h=HAND; shapes.SaveMeshData=function() end; press(label('Pick up a stone')); run(3); assert(HAND==h and n()==c-1); shapes.SaveMeshData=f; run(5)
--- leaving the bench with a stone in hand
-press(label('Pick up a stone')); run(3); assert(#INV==107); local m=n(); pc.Pawn=null; run(10); assert(#root().kids==0); assert(#INV==106 and n()==m-1,'left the bench: taken back'); pawn.CurrentJewelryCompPhantom=null; pc.Pawn=pawn; run(40); assert(#root().kids==1)
-press(label('Close')); run(20); INV[#INV+1]=copyItem(HAND); MESH[HAND[I].A..',2,-3,4']=1; press(label('Paste stones')); run(20); assert(#INV==106 and not MESH[HAND[I].A..',2,-3,4'],'left over stone swept'); press(label('Close')); run(20); assert(label('Paste stones') and not label('Pick up a stone')); 
-for i,g in ipairs(GEMS) do assert(INV[i]==g); assert(before[i]==g[D].kv.NetWeight..g.row..g[P]..g[I].A..(g[D].kv.ActivationEffectId or ''),'own gem changed') end; print('own gems untouched\n')
-pc.dead=true; MAPHOOK(); run(5)
-for _,l in ipairs(LOG) do assert(not l:find('ERROR') and not l:find('NULL'),l) end
+---- shared
+with_a_piece()
+local click = bench.OnCompItemClick_Event
+bench.OnCompItemClick_Event = function(self, component, index, variant, item)
+  assert(component == null and index == -1)
+  click(self, component, index, variant, item)
+end
+function count_shapes()
+  local n = 0
+  for _ in pairs(MESH) do
+    n = n + 1
+  end
+  return n
+end
+-- the player lets go of the stone, away from the piece
+function put_down()
+  pawn.CurrentJewelryCompPhantom.dying = true
+  run(80)
+end
+OWN_SHAPES = 105
+assert(count_shapes() == OWN_SHAPES)
+
+---- test: the window opens and closes, and comes back open after a visit elsewhere
+run(50)
+assert(label("Paste stones") and not label("Close"))
+press(label("Paste stones"))
+run(20)
+assert(label("Close") and label("Pick up a stone"))
+pc.Pawn = null
+run(10)
+assert(#root().kids == 0)
+pc.Pawn = pawn
+run(40)
+assert(#root().kids == 1 and label("Close"))
+press(label("Close"))
+run(20)
+assert(label("Paste stones") and not label("Pick up a stone"))
+pc.dead = true
+MAPHOOK()
+run(5)
+
+---- test: a stone is paste, and as large as its weight says
+open_panel()
+pick_up()
+local details = HAND[DETAILS].kv
+assert(details.JewelryImitation == "1" and details.NetWeight == "1.000000" and details.MineralRowName == "Diamond")
+assert(not details.ActivationEffectId and HAND[PRICE] == 0)
+assert(HAND["Modifiers_49_3134AC55490079CA4C4E66A24A83A787"].n == 0)
+local shape = mesh_of(HAND)
+assert(shape.MineralMaterial.of == "Diamond" and shape.MineralRowName == "Diamond")
+assert(math.abs(shape.Vertices[3].X - 3) < 1e-9, "one gram has the size of one gram")
+own_gems_are_untouched()
+
+---- test: placed, swapped and put down, there are never more shapes than stones
+open_panel()
+pick_up()
+run(60)
+assert(count_shapes() == OWN_SHAPES + 1)
+local first = HAND
+place()
+run(60)
+assert(HAND ~= first and count_shapes() == OWN_SHAPES + 2, "keep placing gives the next one")
+press(label("0.5 g"))
+run(3)
+assert(HAND[DETAILS].kv.NetWeight == "0.500000")
+assert(count_shapes() == OWN_SHAPES + 2 and mesh_of(first), "swapped in hand: only the shape of that one is gone")
+put_down()
+assert(count_shapes() == OWN_SHAPES + 1, "put down: shape taken out")
+local last = HAND
+run(120)
+assert(HAND == last, "and no next one")
+press(label("2 g"))
+run(3)
+assert(HAND == last, "with nothing in hand, a choice picks nothing up")
+own_gems_are_untouched()
+
+---- test: without "Keep placing" there is only one
+open_panel()
+press(label("Keep placing: on"))
+run(3)
+pick_up()
+place()
+run(90)
+assert(count_shapes() == OWN_SHAPES + 1 and pawn.CurrentJewelryCompPhantom.dying)
+
+---- test: the piece has the stone, but the bench does not say so
+open_panel()
+press(label("Keep placing: on"))
+run(3)
+pick_up()
+SUB:TryTakeItemByGuid(HAND[ID], 3, true, {}, {})
+put_down()
+assert(count_shapes() == OWN_SHAPES + 1 and #INV == #GEMS)
+
+---- test: a stone in another colour
+open_panel()
+local swatches = {}
+walk(root(), function(w, _, _, visible)
+  if visible and w.class == "Button" and w.slot and w.slot.w == 20 and w.slot.h == 17 then
+    swatches[#swatches + 1] = w
+  end
+end, 0, 0, true)
+assert(#swatches == 42)
+press(swatches[#swatches])
+run(2)
+pick_up()
+local shape = mesh_of(HAND)
+assert(shape.MineralMaterial.of == shape.MineralRowName and shape.MineralRowName ~= "Diamond")
+
+---- test: when the bench does not make paste, the library does
+pawn.AdornmentEditSession.MakeImitationGem = function()
+  error("no table was on the stack")
+end
+open_panel()
+pick_up()
+assert(FELLBACK == "Round Brilliant Cut" and HAND[DETAILS].kv.NetWeight == "1.000000")
+put_down()
+assert(count_shapes() == OWN_SHAPES and #INV == #GEMS, "taken back")
+
+---- test: the inventory refuses a stone, and nothing is left
+open_panel()
+expect_log("NOT MADE")
+REFUSE = true
+pick_up()
+assert(not HAND and count_shapes() == OWN_SHAPES and #INV == #GEMS)
+
+---- test: the game does not keep a shape, and nothing is left
+open_panel()
+expect_log("NOT MADE")
+expect_log("taking out the shape of an unused stone") -- there is none to take out
+shapes.SaveMeshData = function() end
+pick_up()
+assert(not HAND and count_shapes() == OWN_SHAPES and #INV == #GEMS)
+
+---- test: an error while the shape is copied leaves no shape behind
+open_panel()
+expect_log("NOT MADE")
+local save = shapes.SaveMeshData
+shapes.SaveMeshData = function(...)
+  save(...)
+  error("broken on purpose")
+end
+pick_up()
+assert(not HAND and count_shapes() == OWN_SHAPES and #INV == #GEMS)
+
+---- test: a stone in hand is taken back when the player leaves the bench
+open_panel()
+pick_up()
+assert(#INV == #GEMS + 1)
+pc.Pawn = null
+run(10)
+assert(#INV == #GEMS and count_shapes() == OWN_SHAPES)
+
+---- test: a stone that was left behind goes when the window is opened
+open_panel()
+pick_up()
+local left_behind = copyItem(HAND)
+put_down()
+press(label("Close"))
+run(20)
+INV[#INV + 1] = left_behind
+MESH[left_behind[ID].A .. ",2,-3,4"] = 1
+press(label("Paste stones"))
+run(20)
+assert(#INV == #GEMS and not mesh_of(left_behind))
+own_gems_are_untouched()

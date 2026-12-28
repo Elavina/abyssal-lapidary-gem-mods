@@ -1,24 +1,24 @@
 # Clean-up plan
 
-From a full review of the code on 28 December 2026. The bugs it found are fixed in GemGrid 1.0.3 and MeleeStones 1.0.2. What is left is mostly structure: the code grew over many quick versions, and it shows. Each step below can be released on its own.
+What could still be better in the code of both mods, and what was left as it is on purpose. It comes from reviews of the whole code in December 2026. No point depends on another, so each can be done and released on its own.
 
-Limits that any change has to respect:
+## Limits that any change has to respect
+
 - Each mod is installed without the other. `tools/build.py` puts the files of `shared/` into both.
-- Some players run the mods through WorkshopLoader, which loads every `Scripts/main.lua` into one shared Lua state. So: no global names, and no `require`. Load other files with `dofile(FOLDER .. "/Scripts/name.lua")`, each returning a table or function.
-- Lua allows 200 local names at the top of a file. GemGrid is at about 160.
+- Some players run the mods through WorkshopLoader, which loads every `Scripts/main.lua` into one shared Lua state. So: no global names, and no `require`. Load other files with `dofile(FOLDER .. "/Scripts/name.lua")`, as `main.lua` does.
 
-## 2. Share the common parts: what is left
-`shared/game.lua` and `shared/panel.lua` hold what both mods have in common. Left as it was:
-- The long functions (`layout`, `make`, `buildPanel`, `tick`): each does its steps one after the other, and splitting them would risk more than it gives. Long lines stay too.
-- `point()` asks every tile whether the mouse is on it. Measured in the game with 129 gems: 0.3 ms, 23 times a second. Only worth a change if somebody with thousands of gems notices it.
-- What becomes of the thing in hand: only the signs of it are shared (`heldSigns`). `hold` in GemGrid decides how wide the panel is, `watch` in MeleeStones whether a stone was placed; one function for both would not be simpler.
+## Left as it is
+The files in `shared/` hold what both mods have in common. These parts look as if they could be shared or made simpler too:
+- `followMouse` in GemGrid's `picking.lua` asks every tile whether the mouse is on it. Measured in the game with 129 gems: 0.3 ms, 23 times a second. Only worth a change if somebody with thousands of gems notices it.
+- What becomes of the thing in hand: only the signs of it are shared (`heldSigns`). `hand.lua` decides in GemGrid how wide the panel is, and in MeleeStones whether a stone was placed; one function for both would not be simpler.
 - White is the last colour in GemGrid and the first in MeleeStones: for the owner to decide.
 - MeleeStones' `stock` still goes by the English name of a gem when its shape does not say which cut it is.
 - Loading and saving `settings.txt` is nearly the same in both, but which values are allowed is each mod's own.
 
-## Found in reviews
+## Still to be done, or to be tried
 - The tests do not notice when: a panel is wrong on a screen that is not 1080 high (`place`, `pageScale`); `heldSigns` ignores the picture; `findBench` ignores whether the bench is visible; pictures are loaded again each time.
-- The guard on `cutFilter` in `learn` has no test: a filter on "Emerald III" (the game's own name: `Emerald`) has to stay when another cut that is written "Emerald" arrives.
+- Nor do they notice when: closing GemGrid's panel leaves the game's preview moved aside or open; MeleeStones' `sweep` no longer checks that a stone is paste; what is known of the inventory is kept over a level change.
+- The guard on the filter by cut in GemGrid (`currentCut` in `gems.lua`) has no test: a filter on "Emerald III" (the game's own name: `Emerald`) has to stay when another cut that is written "Emerald" arrives.
 - A gem without a shape joins the wrong cut when what is written in its name is the game's own name of another cut.
 - Drawing pauses after a number of facets, whatever their size: cuts with few large ones (PointCut, French, TableCut) take 5 to 7 ms in one step.
 - The game's preview may blink when the tile under the mouse is swapped for one with its picture.

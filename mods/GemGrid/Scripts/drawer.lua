@@ -1,172 +1,210 @@
 -- Draws a cut from its shape: from above and from the side, as PNG files that the engine can load.
--- Plain Lua, no game objects, no files. draw() is meant to run in a coroutine: it pauses often, so that the game does not stutter.
-local M = { VERSION = 2 } -- raise it when the pictures change: players then get new ones
-local floor, max, min, sqrt, abs = math.floor, math.max, math.min, math.sqrt, math.abs
+-- Plain Lua, no game objects, no files. draw() is meant to run in a coroutine: it pauses often, so that the game does
+-- not stutter.
+return function(png, shape)
+  local floor, max, min, sqrt, abs = math.floor, math.max, math.min, math.sqrt, math.abs
 
----------------------------------------------------------------- PNG, uncompressed
-local CRC = {}
-for i = 0, 255 do local c = i; for _ = 1, 8 do c = c & 1 == 1 and 0xEDB88320 ~ (c >> 1) or c >> 1 end CRC[i] = c end
-local function chunk(kind, data)
-  local s, c = kind .. data, 0xFFFFFFFF
-  for i = 1, #s do c = CRC[(c ~ s:byte(i)) & 255] ~ (c >> 8); if i % 20000 == 0 then coroutine.yield() end end
-  return string.pack(">I4", #data) .. s .. string.pack(">I4", (c ~ 0xFFFFFFFF) & 0xFFFFFFFF)
-end
-local function png(n, pixel) -- pixel(i) gives grey and alpha, 0 to 255
-  local rows = {}
-  for y = 0, n - 1 do
-    local r = { "\0" }
-    for x = 0, n - 1 do local g, a = pixel(y * n + x); r[#r + 1] = string.char(g, g, g, a) end
-    rows[#rows + 1] = table.concat(r)
-    if y % 16 == 15 then coroutine.yield() end
-  end
-  local raw, blocks, a, b = table.concat(rows), {}, 1, 0
-  for i = 1, #raw do a = (a + raw:byte(i)) % 65521; b = (b + a) % 65521; if i % 20000 == 0 then coroutine.yield() end end
-  for i = 1, #raw, 65535 do
-    local part = raw:sub(i, i + 65534)
-    blocks[#blocks + 1] = string.pack("<BI2I2", i + 65535 > #raw and 1 or 0, #part, ~#part & 0xFFFF) .. part
-  end
-  coroutine.yield()
-  return "\137PNG\r\n\26\n" .. chunk("IHDR", string.pack(">I4I4BBBBB", n, n, 8, 6, 0, 0, 0))
-    .. chunk("IDAT", "\120\1" .. table.concat(blocks) .. string.pack(">I4", b << 16 | a)) .. chunk("IEND", "")
-end
+  local M = { VERSION = 2 } -- raise it when the pictures change: players then get new ones
 
----------------------------------------------------------------- the shape
--- Are the upper and the lower half alike? The two halves of the game's ovals differ by up to 1.5 % of the length.
-local function mirrored(P, long)
-  for _, p in ipairs(P) do
-    local found = false
-    for _, q in ipairs(P) do found = found or (p[1] - q[1]) ^ 2 + (p[2] + q[2]) ^ 2 + (p[3] - q[3]) ^ 2 < (.04 * long) ^ 2 end
-    if not found then return false end
+  local PARTS_AT_ONCE = 12 -- facets or edges, then a pause
+
+  local function isInFront(facet)
+    return facet.nz > 0.02
   end
-  return true
-end
--- V: { {x,y,z}, ... }, T: { corner numbers from 0, three for each triangle }. Corners at the same place become one.
-local function facets(V, T)
-  local lo, hi = { 1e9, 1e9, 1e9 }, { -1e9, -1e9, -1e9 }
-  for _, v in ipairs(V) do for k = 1, 3 do lo[k], hi[k] = min(lo[k], v[k]), max(hi[k], v[k]) end end
-  local size, long = { hi[1] - lo[1], hi[2] - lo[2], hi[3] - lo[3] }, 0
-  for k = 1, 3 do long = max(long, size[k]) end
-  if long <= 0 then error("the shape is empty", 0) end
-  local P, at, ix = {}, {}, {}
-  -- the game's shapes point down: turned so that they point up
-  for i, v in ipairs(V) do
-    local x, y, z = -(v[1] - (lo[1] + hi[1]) / 2), -(v[2] - (lo[2] + hi[2]) / 2), v[3] - (lo[3] + hi[3]) / 2
-    local key = floor(x / long * 400 + .5) .. "," .. floor(y / long * 400 + .5) .. "," .. floor(z / long * 400 + .5)
-    if not at[key] then P[#P + 1] = { x, y, z }; at[key] = #P end
-    ix[i] = at[key]
-  end
-  -- ovals and emeralds that lie on their side are set upright, but not a crown, which is wide and has a top
-  if size[1] > size[2] * 1.3 and mirrored(P, long) then for _, p in ipairs(P) do p[1], p[2] = -p[2], p[1] end end
-  local F, volume = {}, 0
-  for i = 1, #T - 2, 3 do
-    local a, b, c = ix[T[i] + 1], ix[T[i + 1] + 1], ix[T[i + 2] + 1]
-    if a and b and c and a ~= b and b ~= c and a ~= c then
-      local p, q, r = P[a], P[b], P[c]
-      local ux, uy, uz, vx, vy, vz = q[1] - p[1], q[2] - p[2], q[3] - p[3], r[1] - p[1], r[2] - p[2], r[3] - p[3]
-      local nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
-      local l = sqrt(nx * nx + ny * ny + nz * nz)
-      volume = volume + p[1] * (q[2] * r[3] - q[3] * r[2]) + p[2] * (q[3] * r[1] - q[1] * r[3]) + p[3] * (q[1] * r[2] - q[2] * r[1])
-      if l > 1e-7 * long * long then F[#F + 1] = { a, b, c, nx / l, ny / l, nz / l } end
+
+  -- where the points are in a picture of this size, y down
+  local function project(points, size, border)
+    local left, right, bottom, top = 1e9, -1e9, 1e9, -1e9
+    for _, p in ipairs(points) do
+      left, right = min(left, p.x), max(right, p.x)
+      bottom, top = min(bottom, p.y), max(top, p.y)
     end
+    local scale = (size - 2 * border) / max(right - left, top - bottom)
+    local X, Y = {}, {}
+    for i, p in ipairs(points) do
+      X[i] = size / 2 + (p.x - (left + right) / 2) * scale
+      Y[i] = size / 2 - (p.y - (bottom + top) / 2) * scale
+    end
+    return X, Y
   end
-  if volume < 0 then for _, f in ipairs(F) do f[4], f[5], f[6] = -f[4], -f[5], -f[6] end end
-  if #F < 4 or volume == 0 then error("the shape has no facets", 0) end
-  return P, F, max(size[1], size[2]) / (abs(volume) / 6) ^ (1 / 3)
-end
 
--- the same thing seen from the side, its longer side across
-local function turned(P, F)
-  local p, f = {}, {}
-  for i, v in ipairs(P) do p[i] = { v[2], v[3], v[1] } end
-  for i, t in ipairs(F) do f[i] = { t[1], t[2], t[3], t[5], t[6], t[4] } end
-  return p, f
-end
+  -- the first and the last pixel of a row or column of this many that something from low to high can touch
+  local function pixels(low, high, margin, size)
+    return max(0, floor(low) - margin), min(size - 1, floor(high) + margin)
+  end
 
----------------------------------------------------------------- drawing
-local function render(P, F, n, border)
-  local x0, x1, y0, y1 = 1e9, -1e9, 1e9, -1e9
-  for _, p in ipairs(P) do x0, x1, y0, y1 = min(x0, p[1]), max(x1, p[1]), min(y0, p[2]), max(y1, p[2]) end
-  local scale = (n - 2 * border) / max(x1 - x0, y1 - y0)
-  local X, Y = {}, {}
-  for i, p in ipairs(P) do X[i], Y[i] = n / 2 + (p[1] - (x0 + x1) / 2) * scale, n / 2 - (p[2] - (y0 + y1) / 2) * scale end
-  local front = {}
-  for _, f in ipairs(F) do if f[6] > .02 then front[#front + 1] = { f, P[f[1]][3] + P[f[2]][3] + P[f[3]][3] } end end
-  table.sort(front, function(a, b) return a[2] < b[2] end)
-  -- facets, at twice the size
-  local N, tone = 2 * n, {}
-  for k, e in ipairs(front) do
-    local f = e[1]
-    local v = .66 + .40 * (-f[4] * .55 + f[5] * .80) + .24 * max(0, f[6] - .55) / .45 * (f[6] > .98 and 1 or .35)
-    v = max(.36, min(1, v))
-    local ax, ay, bx, by, cx, cy = 2 * X[f[1]], 2 * Y[f[1]], 2 * X[f[2]], 2 * Y[f[2]], 2 * X[f[3]], 2 * Y[f[3]]
+  -- the light comes from the upper left; the table, which faces up, is the brightest
+  local function toneOf(facet)
+    local tone = 0.66
+      + 0.40 * (-facet.nx * 0.55 + facet.ny * 0.80)
+      + 0.24 * max(0, facet.nz - 0.55) / 0.45 * (facet.nz > 0.98 and 1 or 0.35)
+    return max(0.36, min(1, tone))
+  end
+
+  -- writes the tone into every pixel of the triangle a, b, c
+  local function fillTriangle(tones, size, tone, ax, ay, bx, by, cx, cy)
     local area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
-    if abs(area) > 1e-6 then
-      if area < 0 then bx, by, cx, cy = cx, cy, bx, by end
-      local e1, e2, e3 = .6 * sqrt((bx - ax) ^ 2 + (by - ay) ^ 2), .6 * sqrt((cx - bx) ^ 2 + (cy - by) ^ 2), .6 * sqrt((ax - cx) ^ 2 + (ay - cy) ^ 2) -- a hair wider: no gaps
-      for y = max(0, floor(min(ay, by, cy)) - 1), min(N - 1, floor(max(ay, by, cy)) + 1) do
-        local py = y + .5
-        for x = max(0, floor(min(ax, bx, cx)) - 1), min(N - 1, floor(max(ax, bx, cx)) + 1) do
-          local px = x + .5
-          if (bx - ax) * (py - ay) - (by - ay) * (px - ax) >= -e1 and (cx - bx) * (py - by) - (cy - by) * (px - bx) >= -e2 and (ax - cx) * (py - cy) - (ay - cy) * (px - cx) >= -e3 then tone[y * N + x] = v end
+    if abs(area) <= 1e-6 then
+      return
+    end
+    if area < 0 then
+      bx, by, cx, cy = cx, cy, bx, by
+    end
+    -- a hair wider on each side: no gaps
+    local edgeAB = -0.6 * sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+    local edgeBC = -0.6 * sqrt((cx - bx) ^ 2 + (cy - by) ^ 2)
+    local edgeCA = -0.6 * sqrt((ax - cx) ^ 2 + (ay - cy) ^ 2)
+    local firstX, lastX = pixels(min(ax, bx, cx), max(ax, bx, cx), 1, size)
+    local firstY, lastY = pixels(min(ay, by, cy), max(ay, by, cy), 1, size)
+    for y = firstY, lastY do
+      local py = y + 0.5
+      for x = firstX, lastX do
+        local px = x + 0.5
+        if
+          (bx - ax) * (py - ay) - (by - ay) * (px - ax) >= edgeAB
+          and (cx - bx) * (py - by) - (cy - by) * (px - bx) >= edgeBC
+          and (ax - cx) * (py - cy) - (ay - cy) * (px - cx) >= edgeCA
+        then
+          tones[y * size + x] = tone
         end
       end
     end
-    if k % 12 == 0 then coroutine.yield() end
   end
-  -- edges between facets that do not lie in one plane, and the outline
-  local sides = {}
-  for _, f in ipairs(F) do
-    for _, e in ipairs({ { f[1], f[2] }, { f[2], f[3] }, { f[3], f[1] } }) do
-      local a, b = min(e[1], e[2]), max(e[1], e[2])
-      local key = a * 100000 + b
-      sides[key] = sides[key] or { a, b }
-      table.insert(sides[key], f)
-    end
-  end
-  local line, count = {}, 0
-  for _, s in pairs(sides) do
-    local seen, first, sharp = 0, nil, false
-    for i = 3, #s do
-      local f = s[i]
-      if f[6] > .02 then
-        seen = seen + 1
-        if first then if first[4] * f[4] + first[5] * f[5] + first[6] * f[6] < .99756 then sharp = true end else first = f end
-      end
-    end
-    local rim = seen > 0 and (seen < #s - 2 or #s == 3)
-    if rim or sharp then
-      local half, strength = rim and 1.3 or .75, rim and .62 or .34
-      local ax, ay, bx, by = X[s[1]], Y[s[1]], X[s[2]], Y[s[2]]
-      local dx, dy = bx - ax, by - ay
-      local l2 = max(1e-9, dx * dx + dy * dy)
-      for y = max(0, floor(min(ay, by) - 2)), min(n - 1, floor(max(ay, by) + 2)) do
-        for x = max(0, floor(min(ax, bx) - 2)), min(n - 1, floor(max(ax, bx) + 2)) do
-          local px, py = x + .5 - ax, y + .5 - ay
-          local t = max(0, min(1, (px * dx + py * dy) / l2))
-          local d = sqrt((px - t * dx) ^ 2 + (py - t * dy) ^ 2)
-          local a = max(0, min(1, half + .5 - d)) * strength
-          local i = y * n + x
-          if a > (line[i] or 0) then line[i] = a end
-        end
-      end
-      count = count + 1
-      if count % 12 == 0 then coroutine.yield() end
-    end
-  end
-  return function(i)
-    local x, y = i % n, i // n
-    local sum, k = 0, 0
-    for _, j in ipairs({ 2 * y * N + 2 * x, 2 * y * N + 2 * x + 1, (2 * y + 1) * N + 2 * x, (2 * y + 1) * N + 2 * x + 1 }) do if tone[j] then sum, k = sum + tone[j], k + 1 end end
-    return k > 0 and floor(sum / k * 255 + .5) or 0, floor(k / 4 * 255 + .5)
-  end, function(i) return 255, floor((line[i] or 0) * 255 + .5) end
-end
 
--- Gives the pictures by the end of their names, and the length of the gem's longer side if its volume were 1.
-function M.draw(V, T)
-  local P, F, long = facets(V, T)
-  local base, lines = render(P, F, 128, 5)
-  local p, f = turned(P, F)
-  local sideBase, sideLines = render(p, f, 64, 3)
-  return { [""] = png(128, base), ["-lines"] = png(128, lines), ["-side"] = png(64, sideBase), ["-side-lines"] = png(64, sideLines) }, long
+  -- Gives the tones by pixel, at twice the size of the picture. Facets further to the front are drawn later.
+  local function paintFacets(points, facets, X, Y, size)
+    local front = {}
+    for _, facet in ipairs(facets) do
+      if isInFront(facet) then
+        local height = points[facet.a].z + points[facet.b].z + points[facet.c].z
+        front[#front + 1] = { facet = facet, height = height }
+      end
+    end
+    table.sort(front, function(p, q)
+      return p.height < q.height
+    end)
+    local tones = {}
+    for i, entry in ipairs(front) do
+      local a, b, c = entry.facet.a, entry.facet.b, entry.facet.c
+      local tone = toneOf(entry.facet)
+      fillTriangle(tones, 2 * size, tone, 2 * X[a], 2 * Y[a], 2 * X[b], 2 * Y[b], 2 * X[c], 2 * Y[c])
+      if i % PARTS_AT_ONCE == 0 then
+        coroutine.yield()
+      end
+    end
+    return tones
+  end
+
+  -- all edges, each with its two points and the facets on both sides
+  local function edgesOf(facets)
+    local edges = {}
+    for _, facet in ipairs(facets) do
+      for _, ends in ipairs({ { facet.a, facet.b }, { facet.b, facet.c }, { facet.c, facet.a } }) do
+        local from, to = min(ends[1], ends[2]), max(ends[1], ends[2])
+        local key = from * 100000 + to
+        edges[key] = edges[key] or { from = from, to = to, facets = {} }
+        table.insert(edges[key].facets, facet)
+      end
+    end
+    return edges
+  end
+
+  -- Is this edge part of the outline? If not: is it seen, between facets that do not lie in one plane?
+  local function kindOf(edge)
+    local seen, first, isSharp = 0, nil, false
+    for _, facet in ipairs(edge.facets) do
+      if isInFront(facet) then
+        seen = seen + 1
+        if not first then
+          first = facet
+        elseif first.nx * facet.nx + first.ny * facet.ny + first.nz * facet.nz < 0.99756 then
+          isSharp = true
+        end
+      end
+    end
+    local isOutline = seen > 0 and (seen < #edge.facets or #edge.facets == 1)
+    return isOutline, isSharp
+  end
+
+  -- makes the pixels along the line from a to b at least this strong
+  local function drawLine(strengths, size, halfWidth, strength, ax, ay, bx, by)
+    local dx, dy = bx - ax, by - ay
+    local lengthSquared = max(1e-9, dx * dx + dy * dy)
+    local firstX, lastX = pixels(min(ax, bx), max(ax, bx), 2, size)
+    local firstY, lastY = pixels(min(ay, by), max(ay, by), 2, size)
+    for y = firstY, lastY do
+      for x = firstX, lastX do
+        local px, py = x + 0.5 - ax, y + 0.5 - ay
+        local along = max(0, min(1, (px * dx + py * dy) / lengthSquared))
+        local distance = sqrt((px - along * dx) ^ 2 + (py - along * dy) ^ 2)
+        local value = max(0, min(1, halfWidth + 0.5 - distance)) * strength
+        local i = y * size + x
+        if value > (strengths[i] or 0) then
+          strengths[i] = value
+        end
+      end
+    end
+  end
+
+  -- gives the strength of the lines by pixel
+  local function paintEdges(facets, X, Y, size)
+    local strengths, count = {}, 0
+    for _, edge in pairs(edgesOf(facets)) do
+      local isOutline, isSharp = kindOf(edge)
+      if isOutline or isSharp then
+        local halfWidth, strength = 0.75, 0.34
+        if isOutline then
+          halfWidth, strength = 1.3, 0.62
+        end
+        drawLine(strengths, size, halfWidth, strength, X[edge.from], Y[edge.from], X[edge.to], Y[edge.to])
+        count = count + 1
+        if count % PARTS_AT_ONCE == 0 then
+          coroutine.yield()
+        end
+      end
+    end
+    return strengths
+  end
+
+  -- gives the pixels of the two pictures for png.lua: the facets, and the lines over them
+  local function render(points, facets, size, border)
+    local X, Y = project(points, size, border)
+    local tones = paintFacets(points, facets, X, Y, size)
+    local strengths = paintEdges(facets, X, Y, size)
+
+    local function facetPixel(x, y)
+      local sum, count = 0, 0
+      local corner = 2 * y * 2 * size + 2 * x -- the first of the four tones that make up this pixel
+      for _, i in ipairs({ corner, corner + 1, corner + 2 * size, corner + 2 * size + 1 }) do
+        if tones[i] then
+          sum, count = sum + tones[i], count + 1
+        end
+      end
+      if count == 0 then
+        return 0, 0
+      end
+      return floor(sum / count * 255 + 0.5), floor(count / 4 * 255 + 0.5)
+    end
+    local function linePixel(x, y)
+      return 255, floor((strengths[y * size + x] or 0) * 255 + 0.5)
+    end
+    return facetPixel, linePixel
+  end
+
+  -- Gives the pictures by the end of their names, and the length of the gem's longer side if its volume were 1.
+  function M.draw(corners, triangles)
+    local points, facets, length = shape.read(corners, triangles)
+    local top, topLines = render(points, facets, 128, 5)
+    local sidePoints, sideFacets = shape.fromTheSide(points, facets)
+    local side, sideLines = render(sidePoints, sideFacets, 64, 3)
+    local pictures = {
+      [""] = png.encode(128, top),
+      ["-lines"] = png.encode(128, topLines),
+      ["-side"] = png.encode(64, side),
+      ["-side-lines"] = png.encode(64, sideLines),
+    }
+    return pictures, length
+  end
+
+  return M
 end
-return M
