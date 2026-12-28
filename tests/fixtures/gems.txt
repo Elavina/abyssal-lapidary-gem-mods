@@ -145,3 +145,4 @@ mineral|Savorbane|rgb 0.5711 0.5841 0.3916 | refraction 1.700 dispersion 0.150 s
 mineral|Topaz|rgb 1.0000 0.7368 0.1498 | refraction 1.620 dispersion 0.150 scattering 0.000 | Light Marigold
 mineral|Starhollow|rgb 0.7500 0.8500 1.0000 | refraction 1.700 dispersion 0.150 scattering 0.000 | Pale Blue
 mineral|SmokyQuartz|rgb 0.5646 0.3895 0.2810 | refraction 1.550 dispersion 0.150 scattering 0.000 | Pale Orange
+mineral|Emerald|rgb 0.0200 0.3500 0.0900 | refraction 1.580 dispersion 0.014 scattering 0.000 | Green

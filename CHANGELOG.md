@@ -1,5 +1,21 @@
 # Changelog
 
+## GemGrid 1.0.3
+- Starts when Steam is in a folder with letters that Windows' own language does not have, such as `D:\游戏`.
+- A picture that cannot be read no longer closes the grid: a round one is shown, and the cut is drawn again next time. A full disk no longer leaves half pictures behind.
+- Prices are refreshed. They used to stay as they were first seen until the game was closed.
+- Loading another save no longer shows weights and prices remembered from the last one.
+- Cuts drawn while the panel is open get their picture in the list of cuts too.
+- Gem shapes that load a moment late are waited for, instead of giving up on their cuts.
+
+## MeleeStones 1.0.2
+- A stone is no longer taken back when the hand only looks empty for a moment.
+- When the gem a cut is copied from is used up, another gem of that cut is used.
+- A stone that cannot be picked up no longer stops the panel, nor leaves a stone in the inventory.
+- "Keep placing" never takes one of your own gems out of your hand.
+- Only stones made by this mod are ever taken out of the inventory.
+- Remembers its settings when Steam is in a folder such as `D:\游戏`.
+
 ## GemGrid 1.0.2
 - The labels above the gems are no longer cut off when the panel is narrow.
 

@@ -1,6 +1,6 @@
 -- Both mods: paste stones as a tab in the grid, and many in a row
 -- mods: GemGrid MeleeStones
----- test
+---- test: many paste stones in a row, in the tab
 local D='Details_16_08FF735E42DE547762A391ADC75E158A'; local I='GUID_44_CF0465C64EEA089B43C7A499DA43F817'
 local win0=widget('VerticalBox'); bench.Window_ItemList=win0; win0:AddChildToVerticalBox(left); win0.parent=ec
 phan=widget('SizeBox'); phan.vis=1; bench.SizeBox_CompPhantom=phan; bench.GemSortControls_0=widget('SizeBox'); pawn.CurrentJewelryCompPhantom=null; bench.DockedGemGuids={}; bench.SelectedGemGuid={A=0,B=0,C=0,D=0}

@@ -1,4 +1,4 @@
--- MeleeStones 1.0.1 by Elavina, for Abyssal Lapidary 1.0.7, UE4SS 4.0.0
+-- MeleeStones 1.0.2 by Elavina, for Abyssal Lapidary 1.0.7, UE4SS 4.0.0
 -- Jewellery Bench: small paste stones for pave work, free of charge.
 --   * They are the game's own paste (imitation) stones, the kind it makes when a design needs gems you do not have. This mod asks the
 --     game to make one, in a cut that you own a gem of, no heavier than MAX_GRAMS.
@@ -7,14 +7,17 @@
 --     taken out again when it is put down. Should one be left behind (say the game was closed), it goes when this panel is next opened.
 --   * What is written: the shape of each stone goes where the game keeps the shapes of all gems, as it must for the stone to be seen.
 --     The shape of a stone that was not placed is taken out again. Everything else is up to the game, the save included.
+--   * In its own folder it writes settings.txt, and lent.txt: the numbers of its own stones, so that it never takes back any other.
 --   * If the mod GemGrid is there, the stones are a tab in its panel. Otherwise they have a small window of their own.
 --   * No hooks and no keys.
 -- Panel helpers (construct, paint, layer, click flags) are adapted from FacetPlanner, abyssal-lapidary-mods,
 -- MIT License, Copyright (c) 2026 abyssal-lapidary-mods contributors. See LICENSE.txt.
 
-local VERSION = "1.0.1"
+local VERSION = "1.0.2"
 local TAG = "[MeleeStones] "
 local MAX_GRAMS = 2 -- the hard limit, whatever SIZES says
+local PICKUP_TIME, HAND_PATIENCE = .8, .5 -- seconds: for a stone to show up in hand, and for the hand to be empty before it counts as put down
+local REPEAT_DELAY, REPEAT_PATIENCE = .12, 1.5 -- seconds: from placing a stone to the next, and how long to wait for the hand to be free
 local SIZES = { .5, 1, 2 } -- grams
 -- the name here, the picture, and the name of the cut in the game's files, which is the same in every language
 local CUTS = { { "Round Brilliant", "round", "FacetMethod_RoundBrilliant" }, { "Princess", "princess", "FacetMethod_Princess" }, { "Marquise", "marquise", "FacetMethod_Marquise" } }
@@ -35,13 +38,20 @@ local FRAME = "/Game/AGCMC/UIMisc/WBPs/WBP_GCMCBorder.WBP_GCMCBorder_C"
 local FONTS = "/Game/AGCMC/UIMisc/Fonts/SourceHanSerifSC-"
 local BENCH = "BP_AdornmentWorkbench_C" -- what the player controls at the Jewellery Bench
 local FOLDER = (debug.getinfo(1, "S").source:gsub("^@", "")):match("^(.*)[\\/][Ss]cripts[\\/]") or "ue4ss/Mods/MeleeStones"
+local PICTURES = FOLDER .. "/icons/" -- for the engine, which takes this path as it is
+-- UE4SS gives the path in UTF-8, but Lua opens files in the letters of the player's Windows: with Steam in a folder such as D:\游戏 it
+-- finds nothing. The game runs in the folder of its exe, and the rest of the way from there has plain letters only.
+do
+  local here = io.open(FOLDER .. "/Scripts/main.lua", "r")
+  if here then here:close() else FOLDER = FOLDER:match("^.*[\\/][Ww]in64[\\/](.*)$") or FOLDER end
+end
 
 ---------------------------------------------------------------- basics
 
 local reported = {}
 local function log(s) print(TAG .. tostring(s) .. "\n") end
 local function once(s) s = tostring(s); if not reported[s] then reported[s] = true; log(s) end end
--- Calling a method on a null object crashes the game and pcall does not help, so this comes before every call.
+-- Calling a method on an object that the game has destroyed crashes the game, and pcall does not help. So this comes before every call.
 local function alive(o) return type(o) == "userdata" and o:IsValid() end
 local function find(path) local o = StaticFindObject(path); if alive(o) then return o end error("not loaded: " .. path, 0) end
 local function try(what, fn, ...)
@@ -275,6 +285,30 @@ end
 
 local pending -- { guid = {A,B,C,D}, id = text }: the stone that was made last, as long as it is not in the piece
 
+-- The numbers of all stones this mod ever lent to the inventory, so that it takes back its own and no one else's. They stay in the list
+-- when a stone is placed: an older save can bring the stone back.
+local LENT_FILE, LENT_MAX = FOLDER .. "/lent.txt", 5000
+local lent = {}
+local function loadLent()
+  local f = io.open(LENT_FILE, "r")
+  if not f then return end
+  local ids = {}
+  for line in f:lines() do if line:find("^%x+$") then ids[#ids + 1] = line end end
+  f:close()
+  for i = math.max(1, #ids - LENT_MAX + 1), #ids do lent[ids[i]] = true end
+  if #ids <= 2 * LENT_MAX then return end
+  f = io.open(LENT_FILE, "w")
+  if not f then return end
+  for i = #ids - LENT_MAX + 1, #ids do f:write(ids[i], "\n") end
+  f:close()
+end
+local function rememberLent(id)
+  lent[id] = true
+  local f = io.open(LENT_FILE, "a")
+  if not f then once("the list of lent stones could not be saved") return end
+  f:write(id, "\n"); f:close()
+end
+
 local store_ -- the inventory
 local function store()
   if not alive(store_) then
@@ -307,12 +341,12 @@ local function settle(p)
     return true
   end)
 end
--- Paste stones that were left in the inventory. The game itself never keeps any there.
+-- Paste stones of this mod that were left in the inventory, say because the game was closed with one in hand.
 local function sweep()
   local gems, left = bag(), {}
   for i = 1, #gems do
     local paste = false
-    gems[i][DETAILS]:ForEach(function(k) if k:get():ToString() == "JewelryImitation" then paste = true return true end end)
+    if lent[gemId(gems[i])] then gems[i][DETAILS]:ForEach(function(k) if k:get():ToString() == "JewelryImitation" then paste = true return true end end) end
     if paste then local g = gems[i][ITEM_ID]; left[#left + 1] = { id = gemId(gems[i]), guid = { A = g.A, B = g.B, C = g.C, D = g.D } } end
   end
   for _, p in ipairs(left) do settle(p) end
@@ -392,10 +426,11 @@ local function make(bench, pawn, model, mineral, grams, cutName)
   note("lending it to the inventory")
   item[MODIFIERS]:Empty()
   item[PRICE] = 0
+  rememberLent(id)
   store():PutItemExact(item, false, false, {}) -- not marked yet: the game does not take paste stones in
-  local lent = inBag(id)
-  if not lent then error("the inventory did not take it", 0) end
-  mark(lent)
+  local copy = inBag(id)
+  if not copy then error("the inventory did not take it", 0) end
+  mark(copy)
   mark(item)
   return item, id, draft
 end
@@ -403,6 +438,7 @@ end
 -- What the bench's own row would hand over with a gem.
 local function pickUp(bench, item)
   local list = bench.ListView_Gems_0
+  if not alive(list) then error("the bench's gem list is gone", 0) end
   local entry, rows, row = list:GetItemAt(0), list.EntryWidgetPool.ActiveWidgets, nil
   for i = 1, #rows do if alive(rows[i]) and className(rows[i]) == "WBP_JewelryCompitem_C" then row = rows[i] break end end
   if not row then error("the bench's gem list has no rows", 0) end
@@ -440,7 +476,7 @@ end
 local function picture(name)
   local t = S.pictures[name]
   if alive(t) then return t end
-  t = find("/Script/Engine.Default__KismetRenderingLibrary"):ImportFileAsTexture2D(S.pc, FOLDER .. "/icons/" .. name .. ".png")
+  t = find("/Script/Engine.Default__KismetRenderingLibrary"):ImportFileAsTexture2D(S.pc, PICTURES .. name .. ".png")
   if not alive(t) then error("picture cannot be read: " .. name, 0) end
   local keep = construct("Image", S.flags)
   keep:SetBrushFromTexture(t, false)
@@ -526,11 +562,21 @@ function act.pick()
   if not bench or not models then return end
   H.repeatAt = nil
   local model, mineral, grams = models[set.cut], chosenMineral(), SIZES[set.size]
+  if model and not itemOf(bench, model.id) then -- that gem is not in the list any more: look for another
+    models, minerals = stock(bench)
+    model, mineral = models[set.cut], chosenMineral()
+    if S then S.reopen = true end -- the panel shows what there was before
+  end
   if not model then H.note = "You need one gem of this cut to copy its shape from."; return end
   local before = H.held and pending or nil -- a stone of ours is still in hand: the new one takes its place
-  local ok, item, id = pcall(make, bench, pawn, model, mineral, grams, CUTS[set.cut][1])
+  local ok, id = pcall(function()
+    local item, new, draft = make(bench, pawn, model, mineral, grams, CUTS[set.cut][1]) -- draft holds the item: it must live until here
+    note("picking it up")
+    pickUp(bench, item)
+    return new, draft
+  end)
   if not ok then
-    log("NOT MADE, at '" .. step .. "': " .. tostring(item))
+    log("NOT MADE, at '" .. step .. "': " .. tostring(id))
     if pending ~= before then
       local p = pending
       if settle(p) == false then try("taking out the shape of an unused stone", function() findShapes():RemoveMeshData(p.guid) end) end
@@ -539,15 +585,13 @@ function act.pick()
     H.note = "That did not work, and nothing was changed. Details are in the log."
     return
   end
-  step = "picking it up"
-  pickUp(bench, item)
   -- The bench only shows a piece on the jewellery when the mouse comes upon something new, and after placing one it still is where it
   -- was. Without a last thing to compare with, whatever is under the mouse is new.
   try("looking again", function() pawn.TraceTarget = nil end)
   step = ""
   log(string.format("in hand: %s, %s, %s g", mineral.row, CUTS[set.cut][1], SIZES[set.size]))
   settle(before)
-  H.held, H.heldAt, H.inHand = id, os.clock(), false
+  H.held, H.heldAt, H.seen = id, os.clock(), nil
   H.note = "In hand. Click on the piece to place it."
 end
 local function changed()
@@ -566,7 +610,10 @@ function act.open(on) set.open = on; S.reopen = true; saveSettings() end
 local function watch(bench, pawn, now)
   if not H.held then
     if H.repeatAt and now >= H.repeatAt then
-      if signs(bench, pawn) and now - H.repeatAt < 1.5 then return end -- the game has not let go of the last one yet
+      if signs(bench, pawn) then -- the game has not let go of the last one yet, or the player has taken a gem in the meantime
+        if now - H.repeatAt >= REPEAT_PATIENCE then H.repeatAt = nil end
+        return
+      end
       act.pick()
     end
     return
@@ -576,14 +623,15 @@ local function watch(bench, pawn, now)
     H.held, H.count = nil, H.count + 1
     log("placed, " .. H.count .. " so far")
     H.note = H.count .. (H.count == 1 and " stone placed." or " stones placed.")
-    if set.again then H.repeatAt = now + .12 end
+    if set.again then H.repeatAt = now + REPEAT_DELAY end
   end
   if placed(bench, H.held) then done() return end
-  if signs(bench, pawn) then H.inHand = true return end
-  if now - H.heldAt < .8 then return end
+  if signs(bench, pawn) then H.seen = now return end
+  if now - H.heldAt < PICKUP_TIME then return end
   -- gone from the hand: the bench took it, or it was put down
   if not inBag(H.held) then done() return end
-  log("put down" .. (H.inHand and "" or " (it was never seen in hand)"))
+  if H.seen and now - H.seen < HAND_PATIENCE then return end -- the hand can look empty for a moment
+  log("put down" .. (H.seen and "" or " (it was never seen in hand)"))
   H.held, H.note = nil, "Put down."
   settle(pending)
   pending = nil
@@ -803,13 +851,14 @@ local function tick()
 end
 
 loadSettings()
+loadLent()
 RegisterLoadMapPreHook(function() S, pc_, broken, pending, store_, models, minerals, H = nil, nil, nil, nil, nil, nil, nil, { count = 0 } end) -- everything from the old level is gone
 -- Only one copy runs: should the player have it twice (say from the Workshop and by hand), the last one started does the work.
 local COPY = tostring({}) .. os.clock()
 tell("MeleeStones.copy", COPY)
 local function mine() return ask("MeleeStones.copy") == COPY end
 LoopInGameThreadWithDelay(1, function()
-  if not mine() then if S then pcall(drop); pcall(close); S = nil end return end
+  if not mine() then if S or pending then pcall(drop); pcall(close); S = nil end return end
   local ok, err = pcall(tick)
   if not ok then
     log("ERROR at '" .. step .. "': " .. tostring(err))
